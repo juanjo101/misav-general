@@ -1,0 +1,8 @@
+# Protocolo de pilotaje MISAV (propuesta, no ejecutado)
+1. Congelar versión de marco, plantillas y herramientas; predefinir preguntas y objetivos.
+2. Contextos: Inteligencia Artificial, Ingeniería de Software II y Diseño y Programación de Páginas Web; equipo profesional; posible equipo externo, sujeto a su aceptación y autorizaciones. La participación se propone para evaluar el marco, no para calificar el estudiante.
+3. Definir tareas comparables por experiencia, complejidad y perfil de riesgo; entornos aislados, datos sintéticos o autorizados. Asegurar que la comparación no elimine controles ya existentes.
+4. Medir tiempo de ciclo, tiempo de elaboración de evidencia, retrabajo, cobertura verificable, defectos, esfuerzo de revisión, continuidad al cambiar de agente, percepción de utilidad y carga. Registrar numeradores, denominadores, unidad, tamaño de muestra, instrumentos, cambios de modelo y limitaciones.
+5. Registrar resultados reales, incluyendo pruebas no ejecutadas y dificultades. Evitar equiparar adopción con eficacia. Separar análisis académico y profesional; no usar calificaciones como resultado principal.
+6. Antes de recopilar información sobre estudiantes o personal para investigación, obtener autorizaciones pertinentes, consentimiento voluntario cuando corresponda, preservar privacidad y minimizar datos; no condicionar calificaciones ni relaciones de trabajo a la participación. Gestionar conflictos de interés, criterios de exclusión y acceso.
+7. Publicar el diseño y evaluación solo cuando se disponga de evidencias autorizadas. No afirmar validación externa antes de realizarla.

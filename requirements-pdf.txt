@@ -1,0 +1,2 @@
+# Solo necesario para generar PDF; HTML funciona con Python estándar.
+reportlab>=4,<5

@@ -1,0 +1,25 @@
+Etapa,Criterio,Puntos
+E1,Problema y actores,4
+E1,Alcance y valor,4
+E1,Supuestos,2
+E2,Criterios verificables,8
+E2,Clasificación de riesgo,4
+E2,Trazabilidad,3
+E3,Fuentes y contexto,5
+E3,Datos y restricciones,3
+E3,Continuidad,2
+E4,Diseño justificado,7
+E4,Límites y permisos,4
+E4,Plan de prueba y recuperación,4
+E5,Versionado y diff,4
+E5,Implementación explicable,4
+E5,Registro de IA,2
+E6,Matriz y resultados,10
+E6,Casos negativos y regresiones,6
+E6,Defectos y nueva prueba,4
+E7,Decisión autorizada o simulada,4
+E7,Versiones,2
+E7,Recuperación y verificación,4
+E8,Indicadores y registro,4
+E8,Reflexión fundamentada,4
+E8,Mejora y responsables,2

@@ -1,0 +1,4 @@
+# Los expedientes y registros operativos no deben publicarse.
+expedientes/
+continuidad/
+*.local.json

@@ -1,0 +1,97 @@
+{
+  "id": "CH-024-SIM",
+  "version_marco": "1.1 de trabajo",
+  "objetivo": "Simulación de una aprobación de solicitudes",
+  "riesgo": "R3",
+  "modo": "simulado",
+  "responsable": "Rol funcional ficticio",
+  "entorno": "local sintético",
+  "implementador": "Alumno A (ficticio)",
+  "verificador": "Alumno A (ficticio)",
+  "artefactos": {
+    "A1": "Referencia simulada A1; no corresponde a ejecución real",
+    "A2": "Referencia simulada A2; no corresponde a ejecución real",
+    "A3": "Referencia simulada A3; no corresponde a ejecución real",
+    "A4": "Referencia simulada A4; no corresponde a ejecución real",
+    "A5": "Referencia simulada A5; no corresponde a ejecución real",
+    "A6": "Referencia simulada A6; no corresponde a ejecución real",
+    "A7": "Referencia simulada A7; no corresponde a ejecución real",
+    "A8": "Referencia simulada A8; no corresponde a ejecución real"
+  },
+  "controles": {
+    "C01": {
+      "estado": "cumplido",
+      "evidencia": "Registro simulado C01"
+    },
+    "C02": {
+      "estado": "cumplido",
+      "evidencia": "Registro simulado C02"
+    },
+    "C03": {
+      "estado": "cumplido",
+      "evidencia": "Registro simulado C03"
+    },
+    "C04": {
+      "estado": "cumplido",
+      "evidencia": "Registro simulado C04"
+    },
+    "C05": {
+      "estado": "cumplido",
+      "evidencia": "Registro simulado C05"
+    },
+    "C06": {
+      "estado": "pendiente",
+      "evidencia": ""
+    },
+    "C07": {
+      "estado": "cumplido",
+      "evidencia": "Registro simulado C07"
+    },
+    "C08": {
+      "estado": "cumplido",
+      "evidencia": "Registro simulado C08"
+    },
+    "C09": {
+      "estado": "cumplido",
+      "evidencia": "Registro simulado C09"
+    },
+    "C10": {
+      "estado": "cumplido",
+      "evidencia": "Registro simulado C10"
+    }
+  },
+  "decisiones": {
+    "G1": {
+      "estado": "aprobado",
+      "responsable": "Rol ficticio autorizado",
+      "fecha": "2026-12-28 (simulada)",
+      "evidencia": "Registro simulado G1"
+    },
+    "G2": {
+      "estado": "aprobado",
+      "responsable": "Rol ficticio autorizado",
+      "fecha": "2026-12-28 (simulada)",
+      "evidencia": "Registro simulado G2"
+    },
+    "G3": {
+      "estado": "bloqueado",
+      "responsable": "Rol ficticio autorizado",
+      "fecha": "2026-12-28 (simulada)",
+      "evidencia": "Registro simulado G3"
+    },
+    "G4": {
+      "estado": "aprobado",
+      "responsable": "Rol ficticio autorizado",
+      "fecha": "2026-12-28 (simulada)",
+      "evidencia": "Registro simulado G4"
+    },
+    "G5": {
+      "estado": "aprobado",
+      "responsable": "Rol ficticio autorizado",
+      "fecha": "2026-12-28 (simulada)",
+      "evidencia": "Registro simulado G5"
+    }
+  },
+  "manifest_evidencias": "evidencias.json",
+  "registro_documentos": "documentos.json"
+}

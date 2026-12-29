@@ -1,0 +1,180 @@
+{
+  "version_marco": "1.1 de trabajo",
+  "politica": "Ejemplo adaptable; no ejecuta comandos, no aprueba decisiones.",
+  "estados": [
+    "cumple",
+    "no_cumple",
+    "no_ejecutado",
+    "bloqueado",
+    "no_aplica",
+    "informativo"
+  ],
+  "campos_comunes": [
+    "id",
+    "cambio",
+    "etapa",
+    "tipo",
+    "fecha",
+    "revision",
+    "entorno",
+    "origen",
+    "ejecutor",
+    "estado",
+    "esperado",
+    "observado",
+    "archivo",
+    "sha256"
+  ],
+  "reglas": [
+    "No registrar salidas inventadas; el resultado debe proceder de un artefacto real o quedar no ejecutado.",
+    "Sanitizar ANTES de copiar; no conservar secretos, datos restringidos o credenciales.",
+    "Cada evento enlaza versión y expediente; la aprobación y la firma son humanas.",
+    "Los tipos son candidatos sugeridos: la obligatoriedad exacta corresponde a la decisión humana según riesgo y aplicabilidad.",
+    "No registrar código de salida o duración de una prueba no ejecutada. La herramienta no ejecuta el comando."
+  ],
+  "etapas": {
+    "E1": {
+      "artefacto": "A1",
+      "nombre": "Comprender",
+      "evento": "admisión de necesidad",
+      "tipos_sugeridos": [
+        "ficha-problema",
+        "fuente-autorizada"
+      ],
+      "campos_etapa_sugeridos": [
+        "propósito",
+        "alcance",
+        "actores",
+        "supuestos",
+        "línea base"
+      ],
+      "plantilla": "plantillas/etapas/A1.md"
+    },
+    "E2": {
+      "artefacto": "A2",
+      "nombre": "Especificar",
+      "evento": "requisito o decisión G1",
+      "tipos_sugeridos": [
+        "matriz-requisitos",
+        "decision-g1"
+      ],
+      "campos_etapa_sugeridos": [
+        "requisito",
+        "criterio",
+        "riesgo",
+        "fuente"
+      ],
+      "plantilla": "plantillas/etapas/A2.md"
+    },
+    "E3": {
+      "artefacto": "A3",
+      "nombre": "Contextualizar",
+      "evento": "inicio o relevo de agente",
+      "tipos_sugeridos": [
+        "manifiesto-contexto",
+        "registro-continuidad"
+      ],
+      "campos_etapa_sugeridos": [
+        "revision",
+        "reglas",
+        "fuentes",
+        "pendientes"
+      ],
+      "plantilla": "plantillas/etapas/A3.md"
+    },
+    "E4": {
+      "artefacto": "A4",
+      "nombre": "Diseñar",
+      "evento": "diseño, riesgo y decisión G2",
+      "tipos_sugeridos": [
+        "adr",
+        "matriz-permisos",
+        "plan-verificacion",
+        "decision-g2"
+      ],
+      "campos_etapa_sugeridos": [
+        "ambiente",
+        "permisos",
+        "recuperación",
+        "riesgo"
+      ],
+      "plantilla": "plantillas/etapas/A4.md"
+    },
+    "E5": {
+      "artefacto": "A5",
+      "nombre": "Generar",
+      "evento": "cambio o compilación autorizada",
+      "tipos_sugeridos": [
+        "diff-versionado",
+        "resultado-construccion"
+      ],
+      "campos_etapa_sugeridos": [
+        "revision",
+        "archivos",
+        "resultado",
+        "limitaciones"
+      ],
+      "plantilla": "plantillas/etapas/A5.md"
+    },
+    "E6": {
+      "artefacto": "A6",
+      "nombre": "Verificar",
+      "evento": "ejecución de pruebas y decisión G3",
+      "tipos_sugeridos": [
+        "matriz-pruebas",
+        "resultado-prueba",
+        "revision",
+        "decision-g3"
+      ],
+      "campos_etapa_sugeridos": [
+        "requisito",
+        "esperado",
+        "observado",
+        "resultado",
+        "evidencia"
+      ],
+      "plantilla": "plantillas/etapas/A6.md"
+    },
+    "E7": {
+      "artefacto": "A7",
+      "nombre": "Autorizar",
+      "evento": "decisión G4 y comprobación posterior",
+      "tipos_sugeridos": [
+        "acta-g4",
+        "registro-liberacion",
+        "verificacion-posterior"
+      ],
+      "campos_etapa_sugeridos": [
+        "version_codigo",
+        "version_esquema",
+        "destino",
+        "recuperacion",
+        "autorizacion"
+      ],
+      "plantilla": "plantillas/etapas/A7.md"
+    },
+    "E8": {
+      "artefacto": "A8",
+      "nombre": "Aprender",
+      "evento": "cierre, revisión de reglas y relevo",
+      "tipos_sugeridos": [
+        "retrospectiva",
+        "registro-continuidad",
+        "decision-g5"
+      ],
+      "campos_etapa_sugeridos": [
+        "indicadores",
+        "leccion",
+        "pendientes",
+        "responsable"
+      ],
+      "plantilla": "plantillas/etapas/A8.md"
+    }
+  },
+  "campos_tecnicos_opcionales": [
+    "requisito",
+    "comando_declarado",
+    "duracion_ms",
+    "codigo_salida"
+  ]
+}

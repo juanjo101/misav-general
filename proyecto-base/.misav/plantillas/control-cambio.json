@@ -1,0 +1,117 @@
+{
+  "id": "",
+  "version_marco": "1.1 de trabajo",
+  "objetivo": "",
+  "riesgo": "",
+  "modo": "",
+  "responsable": "",
+  "entorno": "",
+  "implementador": "",
+  "verificador": "",
+  "artefactos": {
+    "A1": "",
+    "A2": "",
+    "A3": "",
+    "A4": "",
+    "A5": "",
+    "A6": "",
+    "A7": "",
+    "A8": ""
+  },
+  "controles": {
+    "C01": {
+      "estado": "pendiente",
+      "evidencia": "",
+      "justificacion": "",
+      "aprobador": ""
+    },
+    "C02": {
+      "estado": "pendiente",
+      "evidencia": "",
+      "justificacion": "",
+      "aprobador": ""
+    },
+    "C03": {
+      "estado": "pendiente",
+      "evidencia": "",
+      "justificacion": "",
+      "aprobador": ""
+    },
+    "C04": {
+      "estado": "pendiente",
+      "evidencia": "",
+      "justificacion": "",
+      "aprobador": ""
+    },
+    "C05": {
+      "estado": "pendiente",
+      "evidencia": "",
+      "justificacion": "",
+      "aprobador": ""
+    },
+    "C06": {
+      "estado": "pendiente",
+      "evidencia": "",
+      "justificacion": "",
+      "aprobador": ""
+    },
+    "C07": {
+      "estado": "pendiente",
+      "evidencia": "",
+      "justificacion": "",
+      "aprobador": ""
+    },
+    "C08": {
+      "estado": "pendiente",
+      "evidencia": "",
+      "justificacion": "",
+      "aprobador": ""
+    },
+    "C09": {
+      "estado": "pendiente",
+      "evidencia": "",
+      "justificacion": "",
+      "aprobador": ""
+    },
+    "C10": {
+      "estado": "pendiente",
+      "evidencia": "",
+      "justificacion": "",
+      "aprobador": ""
+    }
+  },
+  "decisiones": {
+    "G1": {
+      "estado": "pendiente",
+      "responsable": "",
+      "fecha": "",
+      "evidencia": ""
+    },
+    "G2": {
+      "estado": "pendiente",
+      "responsable": "",
+      "fecha": "",
+      "evidencia": ""
+    },
+    "G3": {
+      "estado": "pendiente",
+      "responsable": "",
+      "fecha": "",
+      "evidencia": ""
+    },
+    "G4": {
+      "estado": "pendiente",
+      "responsable": "",
+      "fecha": "",
+      "evidencia": ""
+    },
+    "G5": {
+      "estado": "pendiente",
+      "responsable": "",
+      "fecha": "",
+      "evidencia": ""
+    }
+  },
+  "manifest_evidencias": "evidencias.json",
+  "registro_documentos": "documentos.json"
+}

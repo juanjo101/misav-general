@@ -1,0 +1,15 @@
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.sql
+*.dump
+backups/
+private/
+__pycache__/
+
+estudio/respuestas/
+estudio/consentimientos/
+estudio/datos/
+estudio/evidencias/
