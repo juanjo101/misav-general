@@ -113,5 +113,10 @@
     }
   },
   "manifest_evidencias": "evidencias.json",
-  "registro_documentos": "documentos.json"
+  "registro_documentos": "documentos.json",
+  "impacto": {
+    "datos": "pendiente",
+    "servicio": "pendiente",
+    "justificacion": ""
+  }
 }

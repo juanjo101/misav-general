@@ -1,4 +1,8 @@
 # Cambios
+## Candidata técnica — 2026-12-29
+- Validación vinculada a manifiesto local, referencias EV por etapa, integridad SHA-256, metadatos y gates; rechazo de manifiesto vacío y decisiones incompatibles.
+- Diagnóstico explícito de ejemplos sin manifiesto; migración manual conservadora de expedientes existentes; nuevas pruebas sintéticas adversas. No modifica el marco ni el estudio.
+
 ## 1.1 de trabajo — mantenimiento 2026-12-29
 - Formularios estructurados de GitHub para errores, incidentes operativos y mejoras; canal separado para seguridad.
 - Registro local BUG/INC en el kit y el proyecto base, integrado en las reglas del agente y el ciclo de resolución verificable. El marco 1.1 permanece sin cambios.

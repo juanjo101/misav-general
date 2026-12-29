@@ -30,11 +30,14 @@ def under(p,root):
     return p
 def cfg(project):
     p=Path(project).resolve()
+    if (p/".misav").is_symlink():raise ValueError(".misav no puede ser un enlace")
     q=under(p/".misav",p)
     if not (q/"marco.json").is_file():raise ValueError("Inicialice el proyecto MISAV primero")
     return q
 def dossier(project,change):
-    q=cfg(project);p=under(q/"expedientes"/ident(change),q)
+    q=cfg(project);raw=q/"expedientes"/ident(change)
+    if raw.is_symlink() or raw.parent.is_symlink():raise ValueError("Expediente no puede ser un enlace")
+    p=under(raw,q)
     if not p.is_dir():raise ValueError("Expediente inexistente")
     return p
 def lock(p):
@@ -204,7 +207,16 @@ def archive(project,change,doc,archivo,mode,actor,verification,confirmed):
         return row
 def verify(project,change):
     p=dossier(project,change)
-    out=check_rows(p,read(p/"evidencias.json"))
+    rows=read(p/"evidencias.json")
+    out=check_rows(p,rows)
+    if not rows:out.append(("MANIFIESTO","SIN EVIDENCIAS"))
+    else:
+        try:
+            from .check_expediente import manifest_index
+        except ImportError:
+            from check_expediente import manifest_index
+        _,errors=manifest_index(p,read(p/"metadata.json"))
+        out.extend(("MANIFIESTO","REFERENCIA NO VÁLIDA: "+error) for error in errors)
     for file in ("documentos.json","firmas.json"):
         for r in read(p/file):
             try:
@@ -237,7 +249,7 @@ def main():
         else:
             r=verify(a.proyecto,a.cambio)
             print(json.dumps(r,ensure_ascii=False,indent=2))
-            return 1 if any(v.startswith(("FALTANTE","REFERENCIA")) for _,v in r) else 0
+            return 1 if any(v.startswith(("FALTANTE","REFERENCIA","SIN EVIDENCIAS")) for _,v in r) else 0
         print(json.dumps(r,ensure_ascii=False,indent=2) if isinstance(r,dict) else str(r));return 0
-    except (ValueError,OSError,KeyError,TypeError,json.JSONDecodeError) as e:print("No completado:",e,file=sys.stderr);return 1
+    except (ValueError,OSError,KeyError,TypeError,AttributeError,json.JSONDecodeError) as e:print("No completado:",e,file=sys.stderr);return 1
 if __name__=="__main__":sys.exit(main())

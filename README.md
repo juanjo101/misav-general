@@ -49,7 +49,7 @@ El archivo original debe ser la revisión PDF registrada, sin cambios. Se vincul
 - Configure los disparadores en politica-evidencias.json y en las instrucciones/flujo del agente o CI. El kit ofrece las herramientas de captura **invocables** y los formatos; no instala un agente ni integra CI automáticamente. Son plantillas portables, no un servicio autónomo.
 - Trabaje con un único escritor local por expediente; se utiliza un bloqueo local de archivo para las escrituras de registros. Un bloqueo persistente requiere revisión humana, no eliminación automática.
 - No hay redacción automática completa. Revise y sanitice las copias antes de registrarlas. No copie datos reales restringidos, credenciales, secretos ni configuraciones privadas a un kit para distribución. Los bloqueos por nombres y extensiones son auxiliares, no sustituyen DLP.
-- La validez estructural no prueba que las acciones estuvieron autorizadas o que el marco es eficaz. use `python tools/check_expediente.py ruta/control-cambio.json` para revisar la presencia de referencias de evidencia y decisiones declaradas.
+- La validez estructural no prueba que las acciones estuvieron autorizadas o que el marco es eficaz. use `python tools/check_expediente.py ruta/control-cambio.json` para revisar estructura, vinculación a manifiesto local, archivos y SHA-256, coherencia de metadata y decisiones declaradas. No es certificación. Para ejemplos aislados: `python tools/check_expediente.py ejemplos/simulado-listo.json --solo-estructura`; no valida referencias ni habilita cierre.
 
 ## Recursos
 - plantillas/ y proyecto-base/.misav/: AGENTS.md, matrices, A1–A8, acta, continuidad, rúbrica, política y plan de pilotaje.
@@ -61,3 +61,8 @@ El archivo original debe ser la revisión PDF registrada, sin cambios. Se vincul
 ```sh
 python -m unittest discover -s tests -v
 ```
+
+## Validación reforzada (candidata técnica)
+- En cada A1–A8 registrar archivo saneado con la etapa E1–E8 correspondiente y vincular su ID EV exacto a control-cambio.json. Para controles cumplidos o decisiones aprobadas use IDs de evidencia registrados (varios separados por coma), con copia y estado informativo/cumple; para G1–G5 las etapas de decisión son E2/E4/E6/E7/E8. Un expediente incompleto o bloqueado da código 1; dato ilegible/malformado, código 2. La integridad no prueba el hecho ni autentica al ejecutor o aprobador.
+- Metadatos de expediente e identificador de carpeta deben ser coherentes. Un manifiesto vacío no supera verificar. C09 no puede ser no_aplica con G4 aprobado; documentar decisión local/simulada con evidencia real de la simulación, no afirmar producción. Para C08 no_aplica en R3 consignar impacto.datos="no", impacto.servicio="no" y justificación específica junto con aprobación de la excepción. Si hay impacto o duda, no excluir respaldo/recuperación.
+- En expedientes anteriores no reinicialice ni sobrescriba: haga copia de respaldo local autorizada, conserve registros y actas, revise referencias textuales y registre nuevas copias saneadas cuando disponga de evidencia real. Referencie solo IDs existentes, no cree evidencia retroactiva ficticia. Si falta evidencia o aprobación, deje pendiente y documente. La opción --solo-estructura es exclusivamente diagnóstica; no habilita cierre documental vinculado.
