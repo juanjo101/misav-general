@@ -1,0 +1,56 @@
+# MISAV General — Kit de aplicación 1.1
+**Marco de Ingeniería de Software Asistida y Verificable**  
+Autor: Juan José Díaz Nerio · Diciembre de 2026 · Versión de trabajo para aplicación y evaluación.
+
+Recursos de referencia derivados del libro *Más allá del Prompt*. El marco no es una norma oficial, certificación ni demostración de eficacia. El autor definirá los términos de distribución antes de publicar o comercializar el repositorio.
+
+## Evaluación científica y acceso al piloto
+MISAV General será la edición pública y la versión de referencia para el estudio; contiene el núcleo completo, no exige adquirir MISAV Pro y deberá congelarse en una revisión identificable antes del pilotaje. La documentación en [estudio/](estudio/README.md) reúne protocolo, instrumentos F1–F7, información de participación y un borrador de consentimiento. El acceso al paquete de pilotaje estará sujeto a inscripción voluntaria y consentimiento informado; cada participante aportará los instrumentos que le correspondan, con derecho a omitir respuestas o retirarse sin penalización. El acceso al kit general no se condicionará a participar. **Inscripciones y recolección no activadas:** faltan las autorizaciones y condiciones indicadas en [el control de activación](estudio/ACTIVACION.md). No se recibirán datos de investigación en este repositorio.
+
+## Comenzar
+1. Leer [el documento independiente MISAV 1.1](docs/MISAV_Marco_de_Referencia_v1_1.pdf).
+2. Descomprimir este kit en una ubicación autorizada. Python 3.10 o superior. HTML y registro funcionan con la biblioteca estándar; PDF requiere opcionalmente `pip install -r requirements-pdf.txt` en un entorno virtual autorizado.
+3. Inicializar un proyecto con `python tools/misav.py init --proyecto /ruta/del/proyecto`.
+4. El inicializador crea .misav/ y, si no existe, AGENTS.md; si AGENTS.md o .misav/ ya existen no se sobreescriben. En un proyecto existente, revisar y adaptar AGENTS.md manualmente, conservar reglas y enlazar .misav/marco.json, instrucciones-agente.md y politica-evidencias.json. El agente debe consultar las fuentes vigentes antes de actuar.
+5. Ajustar la política de captura y las plantillas para el proyecto y riesgo. Establecer de forma técnica permisos, separación de entornos, protección de evidencias y publicación. .misav/ debe quedar fuera del contenido web público. Su .gitignore evita versionar expedientes y continuidad por defecto, pero no sustituye controles de acceso ni elimina registros que ya estén rastreados por Git.
+6. Crear un expediente por cada cambio. Editar los A1–A8 y control-cambio.json a partir de resultados reales, registrar decisiones humanas y enlazar IDs EV. La herramienta no concede ni verifica autoridad, no contacta servicios, no ejecuta pruebas ni firma.
+
+## Ejemplo local completamente sintético
+Estos comandos no despliegan ni alteran bases de datos. Use una carpeta de demostración nueva. Ajuste rutas a su sistema. Los archivos de ejemplo son sintéticos; un expediente generado no es una certificación de ejecución.
+```sh
+python tools/misav.py init --proyecto demo-misav
+python tools/misav.py crear --proyecto demo-misav --cambio CH-001 --titulo "Prueba de expediente" --riesgo R1 --responsable "Rol de demostración" --modo simulado
+```
+Cree manualmente `demo-misav/nota.txt` con un texto expresamente sintético, sin datos sensibles. A continuación:
+```sh
+python tools/misav.py registrar --proyecto demo-misav --cambio CH-001 --etapa E1 --tipo ficha-problema --estado informativo --revision simulada --entorno local --origen "ejemplo sintético" --ejecutor "rol ficticio" --esperado "registrar una fuente" --observado "solo nota sintética" --archivo nota.txt --confirmar-sanitizado
+python tools/misav.py registrar --proyecto demo-misav --cambio CH-001 --etapa E6 --tipo resultado-prueba --estado no_ejecutado --revision simulada --entorno local --origen "plan de prueba" --ejecutor "rol ficticio" --esperado "ejecutar caso" --observado "pendiente: no ejecutado"
+python tools/misav.py informe --proyecto demo-misav --cambio CH-001 --documento DOC-001 --formato html --tipo G1
+python tools/misav.py informe --proyecto demo-misav --cambio CH-001 --documento DOC-002 --formato pdf --tipo G1
+python tools/misav.py verificar --proyecto demo-misav --cambio CH-001
+```
+- La copia autorizada se registra con metadatos e integridad SHA-256. Para pruebas reales, use `--requisito`, `--comando`, `--duracion-ms` y `--codigo-salida` cuando se disponga de valores reales. No envíe secretos como argumentos. Los campos de estado se declaran a partir del resultado; la herramienta no valida la verdad de las pruebas.
+- El HTML/PDF proporciona acta imprimible con referencias A1–A8, C01–C10, decisiones G1–G5 y evidencia por etapa. El PDF es un borrador sin firma; no use campos de firma como evidencia de aprobación.
+- Después de una firma real fuera de la herramienta, archivar la copia PDF firmada físicamente/escaneada o digital mediante el comando siguiente, sustituyendo los valores y asegurando que el archivo pertenece al proyecto y está protegido:
+```sh
+python tools/misav.py archivar --proyecto demo-misav --cambio CH-001 --documento DOC-002 --archivo copia-firmada.pdf --modalidad fisica --responsable "Nombre autorizado" --verificacion "Referencia de revisión externa de firma" --confirmar-sanitizado
+```
+El archivo original debe ser la revisión PDF registrada, sin cambios. Se vinculan las huellas de revisión original y copia. La herramienta no autentica al firmante ni verifica criptográficamente firmas digitales; use el mecanismo institucional y registre el resultado autorizado. No archive un documento de ejemplo como si estuviera realmente firmado. El comando verifica existencia, integridad y trazabilidad de copias; nuevas revisiones reciben un ID distinto. No sobrescribe actas ni evidencia.
+
+## Operación y límites
+- Cada intervención revisa las reglas estables en AGENTS.md y actualiza el registro de continuidad; las modificaciones a reglas requieren revisión. El agente inicia contrastando el repo, no solo el relato anterior.
+- Configure los disparadores en politica-evidencias.json y en las instrucciones/flujo del agente o CI. El kit ofrece las herramientas de captura **invocables** y los formatos; no instala un agente ni integra CI automáticamente. Son plantillas portables, no un servicio autónomo.
+- Trabaje con un único escritor local por expediente; se utiliza un bloqueo local de archivo para las escrituras de registros. Un bloqueo persistente requiere revisión humana, no eliminación automática.
+- No hay redacción automática completa. Revise y sanitice las copias antes de registrarlas. No copie datos reales restringidos, credenciales, secretos ni configuraciones privadas a un kit para distribución. Los bloqueos por nombres y extensiones son auxiliares, no sustituyen DLP.
+- La validez estructural no prueba que las acciones estuvieron autorizadas o que el marco es eficaz. use `python tools/check_expediente.py ruta/control-cambio.json` para revisar la presencia de referencias de evidencia y decisiones declaradas.
+
+## Recursos
+- plantillas/ y proyecto-base/.misav/: AGENTS.md, matrices, A1–A8, acta, continuidad, rúbrica, política y plan de pilotaje.
+- prompts/: 10 instrucciones reutilizables para configurar, crear, implementar, corregir, migrar, auditar, liberar, continuar, captar evidencia y cerrar.
+- ejemplos/: expedientes sintéticos y demostración documental.
+- tools/: herramientas locales de inicialización, registro, verificación y generación de documentos.
+- tests/: pruebas automatizadas, sin producción ni red.
+
+```sh
+python -m unittest discover -s tests -v
+```
