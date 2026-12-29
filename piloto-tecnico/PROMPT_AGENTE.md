@@ -3,7 +3,7 @@ Copiar y pegar en Codex o Gemini, sustituyendo únicamente [RUTA_KIT] por la ubi
 
 ---
 
-Aplica MISAV General 1.1 de trabajo (revisión pública fijada al iniciar; confirmar con git rev-parse HEAD) en el proyecto existente abierto, exclusivamente como primera prueba técnica/formativa, no investigación de personas. Lee primero [RUTA_KIT]/README.md, plantillas/AGENTS.example.md, prompts/01-configuracion-asistida.md, prompts/04-correccion-fallo.md y piloto-tecnico/README.md. No accedas a datos sensibles, conversaciones, credenciales ni a sistemas productivos.
+Aplica MISAV General 1.1 de trabajo (rama candidata fijada al iniciar; comprobar git rev-parse HEAD en el clon del kit contra el SHA completo publicado en la web; no usar main) en el proyecto existente abierto, exclusivamente como primera prueba técnica/formativa, no investigación de personas. Lee primero [RUTA_KIT]/README.md, plantillas/AGENTS.example.md, prompts/01-configuracion-asistida.md, prompts/04-correccion-fallo.md y piloto-tecnico/README.md. No accedas a datos sensibles, conversaciones, credenciales ni a sistemas productivos.
 
 **Fase de diagnóstico (solo lectura):** comprueba git status --short, raíz del repositorio, revisión actual, rama, AGENTS.md, .misav, arquitectura y fuentes autorizadas, comandos de prueba y cambios ajenos. No leas .env, datos, logs o configuraciones privadas. Si no existe ambiente de pruebas aislado, detente. Propón un cambio funcional pequeño R1/R2, fuera de autenticación crítica, migraciones productivas o datos reales; establece criterios de aceptación, prueba positiva, negativa/límite, regresión y riesgo, plan de recuperación y permisos. Presenta diagnóstico y plan para aprobación humana antes de modificar nada.
 
