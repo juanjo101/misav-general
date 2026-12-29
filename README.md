@@ -10,6 +10,10 @@ MISAV General es la edición de referencia para el estudio. Este repositorio con
 ## Reportar errores e incidentes
 Utiliza [los formularios de GitHub Issues](https://github.com/juanjo101/misav-general/issues/new/choose) para errores reproducibles, incidentes operativos no sensibles y mejoras del kit. Para incidencias de tus proyectos, utiliza la [plantilla local y proceso de seguimiento](CONTRIBUTING.md). No publiques datos del estudio o de organizaciones ni vulnerabilidades; consulta la [política de seguridad](SECURITY.md).
 
+## Prueba técnica inicial de adopción
+
+Si vas a implementar MISAV General en un proyecto existente, comienza por la [guía de prueba técnica](piloto-tecnico/README.md), el [prompt para configurar el agente](piloto-tecnico/PROMPT_AGENTE.md), la [lista de verificación](piloto-tecnico/CHECKLIST_Y_CIERRE.md) y la ficha de cierre local. Clona o descarga una revisión identificable del repositorio y trabaja exclusivamente en una copia autorizada y aislada. La ficha HTML permite revisar y obtener PDF/JSON para remisión voluntaria por correo desde el dispositivo del participante; no realiza telemetría ni envíos automáticos. Esta prueba técnica no es el estudio científico, que permanece sin activar.
+
 ## Comenzar
 1. Leer [el documento independiente MISAV 1.1](docs/MISAV_Marco_de_Referencia_v1_1.pdf).
 2. Descomprimir este kit en una ubicación autorizada. Python 3.10 o superior. HTML y registro funcionan con la biblioteca estándar; PDF requiere opcionalmente `pip install -r requirements-pdf.txt` en un entorno virtual autorizado.
