@@ -6,9 +6,10 @@ MISAV 1.1 es una propuesta metodológica en evaluación, no una certificación. 
 1. Leer la información del estudio y el consentimiento antes de registrarse.
 2. Aceptar voluntariamente en el canal privado aprobado (no mediante un issue, commit o pull request de GitHub).
 3. El custodio confirma elegibilidad, consentimiento y código seudonimizado. Concede acceso al paquete de pilotaje y registra la versión entregada.
-4. Ejecutar los escenarios autorizados, en orden asignado, utilizando exclusivamente entornos aislados y datos sintéticos o autorizados.
-5. Completar instrumentos F1-F7 según rol y momento; entregar únicamente mediante el canal de investigación privado.
-6. Comunicar hallazgos, incidentes y retiro al contacto de investigación. No presentar un supuesto ni una prueba no ejecutada como evidencia.
+4. Completar F0 una vez por persona antes de formación MISAV, conocer la asignación o comenzar. Registrar exposición previa y desviaciones.
+5. Ejecutar los escenarios autorizados, en orden asignado, utilizando exclusivamente entornos aislados y datos sintéticos o autorizados.
+6. Completar F1 y F2 por ejecución; el revisor independiente completa F3; tras ambas condiciones cada persona completa F4. F5–F7 según rol y momento. Revisar y descargar PDF/JSON, y enviar manualmente solo al custodio por el canal privado autorizado.
+7. Comunicar hallazgos, incidentes y retiro al contacto de investigación. No presentar un supuesto ni una prueba no ejecutada como evidencia.
 
 La descarga del kit general no se condicionará a participar; la invitación separada al pilotaje evita presión sobre estudiantes y colaboradores. No hay efectos sobre calificación, empleo, evaluación o acceso al material general. Las decisiones de consentimiento y respuestas identificables no estarán a disposición de docentes o supervisores con poder de evaluación; la custodia será independiente.
 

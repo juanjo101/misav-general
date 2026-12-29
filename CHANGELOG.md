@@ -1,4 +1,9 @@
 # Cambios
+## Candidata de pilotaje — 2026-12-29
+- Protocolo 0.2: añade F0, revisión C01–C10 y F6 ampliada, registro de privacidad y entrega manual, herramientas sintéticas de captura y emisión de códigos.
+- Seis pruebas de adopción sintética documentadas; 31 pruebas automatizadas del kit. Sin estudio, despliegue ni datos personales.
+- Protocolo y kit aún pendientes de revisión humana y congelación definitiva; no habilita recolección formal.
+
 ## Candidata técnica — 2026-12-29
 - Validación vinculada a manifiesto local, referencias EV por etapa, integridad SHA-256, metadatos y gates; rechazo de manifiesto vacío y decisiones incompatibles.
 - Diagnóstico explícito de ejemplos sin manifiesto; migración manual conservadora de expedientes existentes; nuevas pruebas sintéticas adversas. No modifica el marco ni el estudio.

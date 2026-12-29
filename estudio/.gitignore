@@ -1,0 +1,10 @@
+# Never version custody records or response exports.
+*.sqlite
+*.sqlite-*
+*.db
+*.db-*
+F[0-7]-SIM-*.json
+F[0-7]-SIM-*.pdf
+respuestas/
+consentimientos/
+registros/
