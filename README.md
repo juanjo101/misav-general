@@ -7,6 +7,9 @@ Recursos de referencia derivados del libro *Más allá del Prompt*. El marco no 
 ## Evaluación científica y acceso al piloto
 MISAV General será la edición pública y la versión de referencia para el estudio; contiene el núcleo completo, no exige adquirir MISAV Pro y deberá congelarse en una revisión identificable antes del pilotaje. La documentación en [estudio/](estudio/README.md) reúne protocolo, instrumentos F1–F7, información de participación y un borrador de consentimiento. El acceso al paquete de pilotaje estará sujeto a inscripción voluntaria y consentimiento informado; cada participante aportará los instrumentos que le correspondan, con derecho a omitir respuestas o retirarse sin penalización. El acceso al kit general no se condicionará a participar. **Inscripciones y recolección no activadas:** faltan las autorizaciones y condiciones indicadas en [el control de activación](estudio/ACTIVACION.md). No se recibirán datos de investigación en este repositorio.
 
+## Reportar errores e incidentes
+Utiliza [los formularios de GitHub Issues](https://github.com/juanjo101/misav-general/issues/new/choose) para errores reproducibles, incidentes operativos no sensibles y mejoras del kit. Para incidencias de tus proyectos, utiliza la [plantilla local y proceso de seguimiento](CONTRIBUTING.md). No publiques datos del estudio o de organizaciones ni vulnerabilidades; consulta la [política de seguridad](SECURITY.md).
+
 ## Comenzar
 1. Leer [el documento independiente MISAV 1.1](docs/MISAV_Marco_de_Referencia_v1_1.pdf).
 2. Descomprimir este kit en una ubicación autorizada. Python 3.10 o superior. HTML y registro funcionan con la biblioteca estándar; PDF requiere opcionalmente `pip install -r requirements-pdf.txt` en un entorno virtual autorizado.

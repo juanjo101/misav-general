@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: "Vulnerabilidades o incidentes de seguridad"
+    url: "https://github.com/juanjo101/misav-general/security/policy"
+    about: "Sigue la política de seguridad. No publiques detalles sensibles."
+  - name: "Instrumentos del estudio"
+    url: "https://github.com/juanjo101/misav-general/tree/main/estudio"
+    about: "La participación y entrega de instrumentos se gestionan por separado; no publiques respuestas."

@@ -29,3 +29,6 @@ No confundas aprobación de código con permiso para desplegar. No declares G3/G
 
 ## Entrega
 ID, cambios y versiones, criterios de aceptación, pruebas realizadas/fallidas/no ejecutadas, dependencias y riesgos, recuperación, documentación y próximos pasos. Detente ante bloqueo o ambigüedad crítica.
+
+## Reporte y resolución de errores e incidentes
+Ante un fallo observado, abre o enlaza el registro BUG/INC con la plantilla `.misav/plantillas/registro-incidente.md` y guárdalo dentro del expediente protegido del cambio; no publiques datos privados en GitHub ni inventes hechos. Si un incidente compromete producción, seguridad o integridad, detén las acciones no autorizadas y activa el procedimiento institucional. Distingue diagnóstico de hipótesis; vincula corrección, versión, pruebas y evidencia. No declares resuelto sin verificación humana y pruebas pertinentes; actualiza continuidad y aprendizaje.

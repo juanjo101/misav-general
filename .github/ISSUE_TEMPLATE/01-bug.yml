@@ -1,0 +1,71 @@
+name: "Reportar un error (bug)"
+description: "Informar de un fallo reproducible de MISAV General."
+title: "[BUG] "
+body:
+  - type: markdown
+    attributes:
+      value: "ATENCIÓN: esta incidencia es pública. No incluyas datos personales, respuestas del estudio, nombres de clientes o instituciones, secretos, credenciales, logs completos, rutas privadas ni detalles de vulnerabilidades. Usa únicamente ejemplos sintéticos o información saneada. Si se trata de una vulnerabilidad o incidente de seguridad, sigue la política de seguridad del repositorio."
+  - type: input
+    id: version
+    attributes:
+      label: "Versión o revisión del kit"
+      placeholder: "1.1 de trabajo / SHA del commit"
+    validations:
+      required: true
+  - type: input
+    id: entorno
+    attributes:
+      label: "Entorno saneado"
+      description: "Sistema operativo, Python, herramienta o agente; no datos del proyecto real."
+    validations:
+      required: true
+  - type: dropdown
+    id: componente
+    attributes:
+      label: "Componente"
+      options:
+        - "Instalación o configuración"
+        - "Prompts y continuidad"
+        - "Plantillas y controles"
+        - "Registro y evidencias"
+        - "Informes y archivo"
+        - "Documentación"
+        - "Otro"
+    validations:
+      required: true
+  - type: textarea
+    id: reproduccion
+    attributes:
+      label: "Pasos para reproducir"
+      description: "Utiliza un ejemplo mínimo, aislado y sintético."
+    validations:
+      required: true
+  - type: textarea
+    id: esperado
+    attributes:
+      label: "Comportamiento esperado"
+    validations:
+      required: true
+  - type: textarea
+    id: observado
+    attributes:
+      label: "Comportamiento observado"
+      description: "Indica el error saneado, impacto y si ocurre siempre o a veces."
+    validations:
+      required: true
+  - type: textarea
+    id: evidencia
+    attributes:
+      label: "Evidencia opcional"
+      description: "Solo datos sintéticos o saneados, sin enlaces privados."
+  - type: textarea
+    id: mitigacion
+    attributes:
+      label: "Solución temporal (si existe)"
+  - type: checkboxes
+    id: privacidad
+    attributes:
+      label: "Antes de enviar"
+      options:
+        - label: "Confirmo que revisé el contenido y no contiene información sensible, identificable ni datos de investigación."
+          required: true

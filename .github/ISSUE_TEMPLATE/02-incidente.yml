@@ -1,0 +1,58 @@
+name: "Reportar un incidente operativo"
+description: "Informar de un incidente no sensible relacionado con el uso de MISAV."
+title: "[INC] "
+body:
+  - type: markdown
+    attributes:
+      value: "ATENCIÓN: esta incidencia es pública. No incluyas datos personales, respuestas del estudio, nombres de clientes o instituciones, secretos, credenciales, logs completos, rutas privadas ni detalles de vulnerabilidades. Usa únicamente ejemplos sintéticos o información saneada. Si se trata de una vulnerabilidad o incidente de seguridad, sigue la política de seguridad del repositorio."
+  - type: input
+    id: version
+    attributes:
+      label: "Versión y componente del kit afectado"
+    validations:
+      required: true
+  - type: dropdown
+    id: severidad
+    attributes:
+      label: "Severidad estimada"
+      description: "La clasificación definitiva corresponde al responsable."
+      options:
+        - "Crítica - trabajo detenido o riesgo grave"
+        - "Alta - función esencial afectada"
+        - "Media - función parcial afectada"
+        - "Baja - impacto menor"
+        - "Sin determinar"
+    validations:
+      required: true
+  - type: textarea
+    id: descripcion
+    attributes:
+      label: "Descripción e impacto saneados"
+      description: "Describe el hecho observado y el impacto funcional; no incluyas infraestructura o datos confidenciales."
+    validations:
+      required: true
+  - type: textarea
+    id: secuencia
+    attributes:
+      label: "Secuencia de hechos"
+      description: "Describe qué ocurrió antes y después usando ejemplos no identificables."
+    validations:
+      required: true
+  - type: textarea
+    id: contencion
+    attributes:
+      label: "Contención y recuperación"
+      description: "Indica qué acciones autorizadas se realizaron, qué quedó pendiente y si se verificó la recuperación."
+    validations:
+      required: true
+  - type: textarea
+    id: evidencia
+    attributes:
+      label: "Evidencia saneada (opcional)"
+  - type: checkboxes
+    id: privacidad
+    attributes:
+      label: "Antes de enviar"
+      options:
+        - label: "Confirmo que revisé el contenido y no contiene información sensible, identificable ni datos de investigación."
+          required: true

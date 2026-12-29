@@ -1,0 +1,26 @@
+name: "Proponer una mejora"
+description: "Sugerir mejoras de claridad, herramientas o usabilidad; no es formulario de investigación."
+title: "[MEJORA] "
+body:
+  - type: markdown
+    attributes:
+      value: "ATENCIÓN: esta incidencia es pública. No incluyas datos personales, respuestas del estudio, nombres de clientes o instituciones, secretos, credenciales, logs completos, rutas privadas ni detalles de vulnerabilidades. Usa únicamente ejemplos sintéticos o información saneada. Si se trata de una vulnerabilidad o incidente de seguridad, sigue la política de seguridad del repositorio."
+  - type: textarea
+    id: problema
+    attributes:
+      label: "Necesidad o dificultad"
+    validations:
+      required: true
+  - type: textarea
+    id: propuesta
+    attributes:
+      label: "Mejora propuesta y beneficio esperado"
+    validations:
+      required: true
+  - type: checkboxes
+    id: privacidad
+    attributes:
+      label: "Antes de enviar"
+      options:
+        - label: "Confirmo que revisé el contenido y no contiene información sensible, identificable ni datos de investigación."
+          required: true

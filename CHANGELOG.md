@@ -1,4 +1,8 @@
 # Cambios
+## 1.1 de trabajo — mantenimiento 2026-12-29
+- Formularios estructurados de GitHub para errores, incidentes operativos y mejoras; canal separado para seguridad.
+- Registro local BUG/INC en el kit y el proyecto base, integrado en las reglas del agente y el ciclo de resolución verificable. El marco 1.1 permanece sin cambios.
+
 ## 1.1 de trabajo — 2026-12-28
 - Desarrollo explicativo de las ocho etapas y continuidad entre agentes.
 - Carpeta .misav/, política de evidencia, 8 plantillas de etapas, acta y registro de continuidad.
