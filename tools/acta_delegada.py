@@ -13,18 +13,32 @@ else:
     import verificacion as v
 
 
+HEADINGS = {"Controles técnicos derivados de la decisión inicial", "Requisitos y pruebas",
+            "Resultados y tiempos", "Evidencias de ejecución", "Revisión del responsable"}
+
+
+def heading(index, line):
+    return "h1" if index == 0 else "h2" if line in HEADINGS else "p"
+
+
 def pdf(path, lines, theme):
     try:
-        from reportlab.lib.styles import getSampleStyleSheet
+        from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
         from reportlab.platypus import SimpleDocTemplate, Paragraph
     except ImportError:
         return "opcional_no_disponible"
     styles = getSampleStyleSheet()
-    body = [Paragraph(html.escape(line), styles["Heading2" if i == 0 else "BodyText"])
+    formats = {
+        "p": ParagraphStyle("detalle", parent=styles["BodyText"], fontSize=9.5, leading=12.5,
+                            spaceBefore=4, textColor="#243D4C"),
+        "h1": ParagraphStyle("titulo", parent=styles["Heading1"], fontSize=17, leading=21, textColor="#142D3E"),
+        "h2": ParagraphStyle("seccion", parent=styles["Heading2"], fontSize=12, leading=15, textColor="#006F66"),
+    }
+    body = [Paragraph(html.escape(line), formats[heading(i,line)])
             for i, line in enumerate(lines)]
     footer = m.identidad.furniture(theme, "Piloto técnico · Uso interno · Firma pendiente")
     SimpleDocTemplate(str(path), title="MISAV | Piloto técnico local", author="MISAV",
-                      topMargin=77, bottomMargin=54, leftMargin=48, rightMargin=48).build(
+                      topMargin=m.identidad.PDF_TOP, bottomMargin=54, leftMargin=48, rightMargin=48).build(
                           body, onFirstPage=footer, onLaterPages=footer)
     return "generado"
 
@@ -36,7 +50,7 @@ def emit(f, d, s, reason=None):
     document = {"version_marco": m.VERSION, "estado": state, "fecha": m.now(), "accion": action, "firma": "pendiente",
                 "produccion_autorizada": False, "integridad": "verificada" if s else "no_verificable"}
     totals = {"version_marco": m.VERSION, "estado": state, "revision_manual_pendiente": True}
-    lines = ["MISAV | Piloto técnico local · Firma pendiente", document["fecha"],
+    lines = ["Piloto técnico local · Firma pendiente", document["fecha"],
              "Estado del informe · " + state, action]
     if s:
         ref = m.perfiles.summary(d)
@@ -82,7 +96,10 @@ def emit(f, d, s, reason=None):
                       "Decisión SHA-256 " + s["autorizacion_sha256"], "Plan SHA-256 " + s["plan_sha256"],
                       a["ambiente"] + " · " + " ".join(a["interprete"]),
                       a["base"]["rama"] + " · base " + a["base"]["head"], "Revisión evaluada " + rev,
-                      "Inventario · " + json.dumps(plan["inventario"], ensure_ascii=False),
+                      "Arquitectura · " + plan["inventario"]["arquitectura"],
+                      "Funcionalidades · " + plan["inventario"]["funcionalidades"],
+                      "Diagnóstico · " + plan["inventario"]["diagnostico"],
+                      "Código existente · " + ", ".join(plan["inventario"]["codigo_existente"]),
                       "Suite · " + plan["suite_base"], "Controles técnicos derivados de la decisión inicial"])
         lines.insert(-1, "Perfil normativo · " + m.perfiles.caption(ref))
         if document["perfil_pendiente"]:
@@ -93,17 +110,21 @@ def emit(f, d, s, reason=None):
         if adoption.get("origen"):
             lines.insert(-1, "Antecedente · " + adoption["origen"]["id"] + " · " +
                          adoption["origen"]["revision"] + " · sin decisiones heredadas")
-            lines.insert(-1, "Nuevo alcance · " + json.dumps(plan.get("continuacion",{}), ensure_ascii=False))
+            if plan.get("continuacion"):
+                link = plan["continuacion"]
+                lines.insert(-1, "Nuevo alcance · " + link["motivo"] + " · Impacto en " + ", ".join(link["impacto"]))
             lines.insert(-1, "Cambios posteriores · " + str(len(adoption["cambios"]["commits_posteriores"])) +
                          " commits · " + ", ".join(adoption["cambios"]["rutas"]))
         lines.insert(-1, "Motivo de la clasificación · " + str(plan.get("justificacion_contexto","pendiente")))
         lines += [f'{k} · {g.get("control","")} · {g["estado"]} {g.get("fecha","")}' for k, g in gates.items()]
+        lines.append("Requisitos y pruebas")
         lines += [r["id"] + " · " + r["criterio"] for r in plan["requisitos"]]
         for x, t in zip(cases, plan["pruebas"]):
             lines.append(f'{x["requisito"]} / {x["id"]} · {x["tipo"]} · {x["estado"]} · ' +
                          (t["justificacion"] if x["estado"] == "no_aplica" else
-                          t["comando"] + (" · RED verificado " + str(x["red_green_verificado"])
+                          t["comando"] + (" · RED verificado " + ("sí" if x["red_green_verificado"] else "pendiente")
                                           if t["red_green"] else "")))
+        lines.append("Resultados y tiempos")
         lines += [f'Casos aplicables {totals["casos_aplicables"]} · Conformes {counts["cumple"]} · '
                   f'Fallidos {counts["no_cumple"]} · Sin ejecutar {counts["no_ejecutado"]} · '
                   f'Exclusiones {counts["no_aplica"]}',
@@ -115,6 +136,8 @@ def emit(f, d, s, reason=None):
         for check in probes:
             lines.append(f'{check["prueba_id"]} · {check["fase"]} · {check["operacion"]} · {check["clase"]} · '
                          f'salida {check["codigo_salida"]} · {check["duracion_ms"]} ms · {check["stderr_saneado"]}')
+        if attempts:
+            lines.append("Evidencias de ejecución")
         for e in attempts:
             lines += [f'{e["ev"]} · {e["prueba_id"]} · {e["fase"]} · ' +
                       ("sin iniciar · " if e.get("preflight") else "") +
@@ -126,13 +149,14 @@ def emit(f, d, s, reason=None):
         lines += [e["resultado"] + " · " + e["nueva"] + " · " + ", ".join(e["rutas"])
                   for e in document["transiciones"]]
         lines += [i["fecha"] + " · " + i["motivo"] for i in s["incidencias"]]
-    lines += ["Solo evaluación local. El aislamiento depende del entorno externo. Sin certificación, "
+    lines += ["Revisión del responsable", "Solo evaluación local. El aislamiento depende del entorno externo. Sin certificación, "
               "publicación, producción ni autorización de investigación.",
               "Revisión pendiente · Nombre __________________ Fecha __________ Firma __________________"]
     root = v.ordinary(d, "actas/pendientes")
     folder = Path(tempfile.mkdtemp(dir=root, prefix="piloto-"))
     m.write(folder / "agregado-local.json", totals)
-    body = "".join("<p>" + html.escape(line) + "</p>" for line in lines)
+    body = "".join(f"<{tag}>{html.escape(line)}</{tag}>" for i,line in enumerate(lines)
+                   for tag in [heading(i,line)])
     if s:
         body += "<h2>Evidencias locales</h2>" + " ".join(
             '<a href="../../../' + e["archivo"] + '">' + e["ev"] + "</a>" for e in attempts)

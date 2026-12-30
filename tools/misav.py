@@ -197,7 +197,7 @@ def report(project,change,doc,fmt,gate="expediente"):
             for title,rr in record_lines:story.extend([para(title,b),table(rr),Spacer(1,8)])
             story.append(KeepTogether([para("Decisión del responsable (completar)",b),para("Aprobar / devolver / posponer / rechazar; alcance y condiciones:"),Spacer(1,18),para("__________________________________________________________"),para("Nombre, cargo, fecha y firma:"),Spacer(1,52),para("__________________________________________________________"),para("Verificador independiente cuando aplique:"),Spacer(1,52),para("__________________________________________________________"),para("Documento generado sin firma. Vincule la copia firmada con la versión original.")]))
             footer=identidad.furniture(theme,"Uso interno · Borrador sin firma")
-            SimpleDocTemplate(str(target),pagesize=letter,leftMargin=57,rightMargin=57,topMargin=77,bottomMargin=54,title=f"MISAV {doc}").build(story,onFirstPage=footer,onLaterPages=footer)
+            SimpleDocTemplate(str(target),pagesize=letter,leftMargin=57,rightMargin=57,topMargin=identidad.PDF_TOP,bottomMargin=54,title=f"MISAV {doc}").build(story,onFirstPage=footer,onLaterPages=footer)
         docs=read(p/"documentos.json")
         docs.append({"perfil_normativo":ref,"version_marco":VERSION,"id":doc,"tipo":gate,"archivo":str(target.relative_to(p)).replace(os.sep,"/"),"sha256":digest(target),"fecha":now(),"manifest_sha256":digest(p/"evidencias.json"),"control_sha256":digest(p/"control-cambio.json"),"estado":"borrador"})
         write(p/"documentos.json",docs)

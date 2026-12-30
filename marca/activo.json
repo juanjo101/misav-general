@@ -1,1 +1,8 @@
-{"logo":"misav.svg"}
+{
+  "origen": "Originales aprobados facilitados por el titular de MISAV",
+  "licencia": "Uso de marca sujeto a los términos del titular. Sin licencia adicional.",
+  "sha256": {
+    "misav-logo.svg": "f4f37f84ebd4c38cf1c1590b59e6f38bb65df6390a809480d57ab9ca248c326c",
+    "misav-logo.png": "f53acf036a7b6d44a30c2ad69469a3d5391e35279161f51b74775647cadb58a2"
+  }
+}

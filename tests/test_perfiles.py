@@ -127,6 +127,7 @@ class RealCli(unittest.TestCase):
         folder=Path(report["carpeta"])
         text=(folder/"perfil.html").read_text(encoding="utf8")
         self.assertIn(m.identidad.PIE,text)
+        self.assertIn("data:image/svg+xml;base64,",text)
         self.assertIn("DIGEIG",text)
         self.assertIn(m.digest(self.d/"perfil.json"),text)
         self.assertFalse(m.read(folder/"perfil-evaluado.json")["evaluacion"]["produccion_autorizada"])

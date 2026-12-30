@@ -229,7 +229,7 @@ def render(data, folder, theme):
             story.append(Paragraph(escape(value),body))
     footer=misav.identidad.furniture(theme,"Uso interno · Sin firma")
     SimpleDocTemplate(str(folder/"acta.pdf"),title="Acta MISAV",leftMargin=48,rightMargin=48,
-                      topMargin=77,bottomMargin=54).build(story,onFirstPage=footer,onLaterPages=footer)
+                      topMargin=misav.identidad.PDF_TOP,bottomMargin=54).build(story,onFirstPage=footer,onLaterPages=footer)
 
 
 def issue(d,data):

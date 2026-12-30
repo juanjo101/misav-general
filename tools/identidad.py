@@ -8,7 +8,7 @@ from pathlib import Path
 import re
 import stat
 import struct
-import xml.etree.ElementTree as ET
+import hashlib
 import zlib
 
 if __package__:
@@ -20,7 +20,13 @@ KIT = Path(__file__).resolve().parents[1]
 VERSION_MARCO = "1.1 de trabajo"
 PIE = "MISAV · Marco " + VERSION_MARCO
 PNG = b"\x89PNG\r\n\x1a\n"
-NS = "http://www.w3.org/2000/svg"
+PDF_TOP = 120
+LOGO_WIDTH = 288
+# La identidad procede del kit revisado. Ningún proyecto elige el SVG ni su huella.
+APPROVED = {
+    "misav-logo.svg": "f4f37f84ebd4c38cf1c1590b59e6f38bb65df6390a809480d57ab9ca248c326c",
+    "misav-logo.png": "f53acf036a7b6d44a30c2ad69469a3d5391e35279161f51b74775647cadb58a2",
+}
 
 
 def local(root, name, limit):
@@ -94,37 +100,8 @@ def png(raw):
     raise ValueError("PNG incompleto")
 
 
-def polygons(raw):
-    # Nunca insertar XML original. Admitir únicamente geometría simple reconstruida.
-    xml = raw.decode("utf8")
-    if any(x in xml for x in ("<!", "<?", "&", "\x00")):
-        raise ValueError("SVG no estático")
-    try:
-        root = ET.fromstring(xml)
-    except ET.ParseError as exc:
-        raise ValueError("SVG inválido") from exc
-    if (root.tag != f"{{{NS}}}svg" or root.attrib != {"viewBox": "0 0 64 64"}
-            or not 1 <= len(root) <= 64 or (root.text or "").strip()):
-        raise ValueError("SVG de marca fuera del perfil")
-    shapes = []
-    for element in root:
-        if (element.tag != f"{{{NS}}}polygon" or set(element.attrib) != {"fill", "points"}
-                or len(element) or (element.text or "").strip() or (element.tail or "").strip()
-                or not re.fullmatch(r"#[0-9a-fA-F]{6}", element.get("fill"))):
-            raise ValueError("Solo se permiten polígonos de color sólido")
-        coords = element.get("points").split()
-        if not 3 <= len(coords) <= 256 or any(not re.fullmatch(r"[0-9]{1,2},[0-9]{1,2}", p) for p in coords):
-            raise ValueError("Coordenadas SVG inválidas")
-        points = [tuple(map(int, pair.split(","))) for pair in coords]
-        if any(max(pair) > 64 for pair in points):
-            raise ValueError("Polígono fuera del área")
-        shapes.append((element.get("fill"), points))
-    return shapes
-
-
-def filename(name, svg=False):
-    if (not isinstance(name, str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,64}\.(png|svg)", name)
-            or (not svg and not name.endswith(".png"))
+def filename(name):
+    if (not isinstance(name, str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,64}\.png", name)
             or re.fullmatch(r"(?i:con|prn|aux|nul|com[0-9]|lpt[0-9])", name.split(".")[0])):
         raise ValueError("Nombre de logo local inválido")
     return name
@@ -132,19 +109,28 @@ def filename(name, svg=False):
 
 @dataclass(frozen=True)
 class Theme:
-    symbol: bytes | list
+    vector: bytes
+    raster: bytes
     name: str = ""
     logo: bytes | None = None
 
 
 def public():
-    asset = config(KIT, "marca/activo.json")
-    if set(asset) != {"logo"}:
-        raise ValueError("El activo MISAV solo define el símbolo")
-    name = filename(asset["logo"], svg=True)
-    if name.endswith(".svg"):
-        return Theme(polygons(local(KIT, "marca/" + name, 32768)))
-    return Theme(png(local(KIT, "marca/" + name, 524288)))
+    # Solo los dos originales completos. El PNG del kit no pasa por la
+    # conversión de PNG institucionales, que eliminaría sus metadatos.
+    try:
+        info = config(KIT, "marca/activo.json")
+        if set(info) != {"origen", "licencia", "sha256"} or info["sha256"] != APPROVED:
+            raise ValueError("Manifiesto de identidad MISAV incompatible")
+        assets = {}
+        for name, digest in APPROVED.items():
+            data = local(KIT, "marca/" + name, 128 * 1024)
+            if hashlib.sha256(data).hexdigest() != digest:
+                raise ValueError("Logo MISAV alterado. Verifique la copia del kit")
+            assets[name] = data
+    except OSError as exc:
+        raise ValueError("Falta la marca aprobada. Restaure marca/ desde la misma revisión del kit") from exc
+    return Theme(assets["misav-logo.svg"], assets["misav-logo.png"])
 
 
 def internal(dossier):
@@ -165,7 +151,7 @@ def internal(dossier):
     image = None
     if "logo" in options:
         image = png(local(root, "continuidad/" + filename(options["logo"]), 524288))
-    return Theme(base.symbol, name.strip(), image)
+    return Theme(base.vector, base.raster, name.strip(), image)
 
 
 def image_tag(data):
@@ -173,71 +159,77 @@ def image_tag(data):
 
 
 def page(title, body, theme):
-    symbol = theme.symbol
-    if isinstance(symbol, bytes):
-        icon = image_tag(symbol)
-    else:
-        items = []
-        for color, coords in symbol:
-            points = " ".join(f"{x},{y}" for x, y in coords)
-            items.append(f'<polygon fill="{color}" points="{points}"/>')
-        icon = f'<svg xmlns="{NS}" viewBox="0 0 64 64" aria-hidden="true">' + "".join(items) + "</svg>"
+    vector = base64.b64encode(theme.vector).decode("ascii")
+    icon = ('<img class="misav" alt="MISAV · Marco de Ingeniería de Software Asistida y Verificable" '
+            'width="575" height="172" src="data:image/svg+xml;base64,' + vector + '">')
     partner = image_tag(theme.logo) if theme.logo else ""
     return (f'<!doctype html><html lang="es"><meta charset="utf-8"><title>{escape(title)}</title>'
             '<meta name="viewport" content="width=device-width, initial-scale=1">'
             '<style>body{color:#12314b;max-width:900px;margin:2rem auto;padding:0 1rem;'
             'font:11pt/1.5 system-ui,sans-serif;overflow-wrap:anywhere}'
-            'header,header b,header span{display:flex;align-items:center;gap:12px}'
-            'header{justify-content:space-between;border-bottom:2px solid #00877f;padding-bottom:14px}'
-            'header b{letter-spacing:.09em;font-size:19pt}header span{max-width:50%;text-align:right;font-size:10pt}'
-            'header svg,header img{width:46px;height:46px;object-fit:contain}header span img{width:84px}'
+            'header,header span{display:flex;align-items:center;gap:12px;flex-wrap:wrap}'
+            'header{justify-content:space-between;border-bottom:2px solid #008d80;padding-bottom:14px}'
+            'header .misav{width:408px;max-width:100%;height:auto;display:block}'
+            'header span{max-width:40%;justify-content:flex-end;text-align:right;font-size:10pt}'
+            'header span:empty{display:none}header span img{width:96px;height:58px;object-fit:contain}'
+            '@media(max-width:760px){header span{max-width:100%;text-align:left}}'
             'h1{font-size:19pt}h2{font-size:14pt}h1,h2,h3{break-after:avoid}h2,a{color:#086763}'
             'table{border-collapse:collapse;width:100%;table-layout:fixed}dl{margin:0;display:grid;'
             'grid-template-columns:30% minmax(0,1fr)}dt,dd,th,td{padding:6px;border-top:1px solid #ccd9df;'
             'margin:0;text-align:left;vertical-align:top}dt,th{font-weight:bold;background:#eef5f6}'
             'p,section,tr{break-inside:avoid}.firma{height:80px;border-bottom:1px solid}'
             'footer{border-top:1px solid #91a9b2;color:#31546a;padding-top:8px;margin-top:2rem;font-size:9pt}'
-            '@media print{body{font-size:9pt;margin:0;padding:0;max-width:none}}'
-            '@page{margin:18mm;@bottom-right{content:"Página " counter(page);font:9pt sans-serif}}'
-            '</style><body><header><b>' + icon + 'MISAV</b><span>' + escape(theme.name) + partner +
+            '@media print{body{font-size:9pt;margin:0;padding:0;max-width:none}'
+            'header .misav{width:288pt}header span{max-width:35%}header{break-inside:avoid}}'
+            '@page{margin:18mm;@bottom-left{content:"' + PIE + '";font:9pt sans-serif}'
+            '@bottom-right{content:"Página " counter(page);font:9pt sans-serif}}'
+            '</style><body><header>' + icon + '<span>' + escape(theme.name) + partner +
             '</span></header><main>' + body + '</main><footer>' + PIE + '</footer></body></html>')
 
 
 def furniture(theme, note):
-    """Dibujar la marca vectorial y la foliación al crear cada página PDF."""
-    from reportlab.lib.utils import ImageReader
+    """Cabecera y folio comunes a todas las páginas de los informes PDF."""
+    from reportlab.lib.utils import ImageReader, simpleSplit
+
+    original = ImageReader(BytesIO(theme.raster))
+    partner = ImageReader(BytesIO(theme.logo)) if theme.logo else None
+    w, h = original.getSize()
+    logo_height = LOGO_WIDTH * h / w
 
     def draw(canvas, doc):
         width, height = doc.pagesize
-        left, right, top = doc.leftMargin, width - doc.rightMargin, height - 22
+        left, right = doc.leftMargin, width - doc.rightMargin
         canvas.saveState()
-
-        def bitmap(data, x, w):
-            canvas.drawImage(ImageReader(BytesIO(data)), x, top-32, w, 32,
-                             mask="auto", preserveAspectRatio=True, anchor="c")
-
-        if isinstance(theme.symbol, bytes):
-            bitmap(theme.symbol, left, 32)
-        else:
-            for color, points in theme.symbol:
-                canvas.setFillColor(color)
-                path = canvas.beginPath()
-                for i, (x, y) in enumerate(points):
-                    (path.lineTo if i else path.moveTo)(left+x/2, top-y/2)
-                path.close()
-                canvas.drawPath(path, fill=1, stroke=0)
-        canvas.setFillColor("#12314B")
-        canvas.setFont("Helvetica-Bold", 17)
-        canvas.drawString(left+40, top-22, "MISAV")
-        if theme.logo:
-            bitmap(theme.logo, right-70, 70)
+        # La imagen completa conserva la relación original y su espacio transparente.
+        canvas.drawImage(original, left - 2, height - 12 - logo_height, LOGO_WIDTH, logo_height,
+                         mask="auto", preserveAspectRatio=True)
+        canvas.setFillColor("#142D3E")
+        available = right - left - LOGO_WIDTH - 8
+        if partner:
+            tall = 36 if theme.name else 60
+            canvas.drawImage(partner, right - 110, height - 26 - tall, 110, tall,
+                             mask="auto", preserveAspectRatio=True, anchor="e")
         if theme.name:
-            edge = right-79 if theme.logo else right
-            size = min(10, (edge-left-120)/canvas.stringWidth(theme.name, "Helvetica-Bold", 1))
-            canvas.setFont("Helvetica-Bold", size)
-            canvas.drawRightString(edge, top-19, theme.name)
-        canvas.setStrokeColor("#00877F")
-        canvas.line(left, top-39, right, top-39)
+            font = "Helvetica-Bold"
+            size = 9
+            rows = simpleSplit(theme.name, font, size, available)
+            # Los nombres sin espacios también deben caber en el margen derecho.
+            lines = []
+            for row in rows:
+                line = ""
+                for char in row:
+                    if canvas.stringWidth(line + char, font, size) > available:
+                        lines.append(line)
+                        line = ""
+                    line += char
+                lines.append(line)
+            canvas.setFont(font, size)
+            y = height - 74 if partner else height - 59 + 5 * (len(lines) - 1)
+            for line in lines:
+                canvas.drawRightString(right, y, line)
+                y -= 10
+        canvas.setStrokeColor("#008D80")
+        canvas.line(left, height - PDF_TOP + 11, right, height - PDF_TOP + 11)
         canvas.setLineWidth(0.5)
         canvas.setStrokeColor("#91A9B2")
         canvas.line(left, 42, right, 42)

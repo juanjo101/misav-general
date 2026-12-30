@@ -355,7 +355,7 @@ def report(f, d, data, result):
         story = [Paragraph(escape(line),styles["Heading2" if i==0 else "Heading3" if line in headings else "BodyText"])
                  for i,line in enumerate(lines)]
         SimpleDocTemplate(str(folder/"perfil.pdf"),title="MISAV | Perfil normativo",
-                          topMargin=77,bottomMargin=54).build(story,onFirstPage=footer,onLaterPages=footer)
+                          topMargin=mark.PDF_TOP,bottomMargin=54).build(story,onFirstPage=footer,onLaterPages=footer)
     f.misav.write(folder/"integridad.json",{x.name:f.ce.digest(x) for x in folder.iterdir()})
     return str(folder)
 

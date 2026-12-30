@@ -543,7 +543,7 @@ def export(p,c):
         else:
             story=[Paragraph(html.escape(a)+": "+html.escape(b),styles["BodyText"]) for a,b in lines()]
             footer=misav.identidad.furniture(misav.identidad.public(),"Resumen técnico · Revisión pendiente")
-            SimpleDocTemplate(str(pdf),title="MISAV resumen técnico",topMargin=77,bottomMargin=54).build(
+            SimpleDocTemplate(str(pdf),title="MISAV resumen técnico",topMargin=misav.identidad.PDF_TOP,bottomMargin=54).build(
                 story,onFirstPage=footer,onLaterPages=footer)
             pdf_state="disponible"
     if not manifest.exists():misav.write(manifest,{f.name:ce.digest(f) for f in (j,h,pdf) if f.is_file()})

@@ -1,6 +1,8 @@
 """Ejercicios con datos de prueba. El PNG es un píxel de control sin entidad asociada."""
 from base64 import b64encode
+import hashlib
 import importlib.util
+import shutil
 import json
 import os
 from pathlib import Path
@@ -15,6 +17,10 @@ import zlib
 import test_delegado
 import test_flujo
 from tools import identidad as brand, misav, practicas
+
+
+def official_image():
+    return "data:image/svg+xml;base64," + b64encode((brand.KIT/"marca/misav-logo.svg").read_bytes()).decode()
 
 
 def pixel(row=b"\x00\x15\x92\x81", width=1):
@@ -51,7 +57,9 @@ class Identidad(unittest.TestCase):
         self.assertEqual(misav.VERSION, version)
         first = self.report(no_extras=True)
         html = first.read_text(encoding="utf8")
-        self.assertIn("<svg", html)
+        self.assertIn(official_image(), html)
+        self.assertNotIn("<polygon", html)
+        self.assertFalse((self.p/"marca").exists())
         self.assertIn(f"<footer>MISAV · Marco {version}</footer>", html)
         original = misav.digest(first)
         configure(self.p)
@@ -162,24 +170,74 @@ class Identidad(unittest.TestCase):
         self.assertFalse(self.report(code=1).exists())
         self.assertEqual(misav.read(self.d/"documentos.json"), [])
 
-    def test_canonical_asset_replacement(self):
+    def test_official_files_and_standalone_report(self):
+        for ext, length, digest in (
+                ("svg",25223,"f4f37f84ebd4c38cf1c1590b59e6f38bb65df6390a809480d57ab9ca248c326c"),
+                ("png",76130,"f53acf036a7b6d44a30c2ad69469a3d5391e35279161f51b74775647cadb58a2")):
+            original = (brand.KIT / f"marca/misav-logo.{ext}").read_bytes()
+            self.assertEqual(len(original),length)
+            self.assertEqual(hashlib.sha256(original).hexdigest(),digest)
+            self.assertEqual(original, brand.public().vector if ext=="svg" else brand.public().raster)
+        report = (brand.KIT / "piloto-tecnico/INFORME_TECNICO.html").read_text(encoding="utf8")
+        self.assertIn(official_image(),report)
+        self.assertIn(brand.PIE,report)
+        self.assertIn("counter(page)",report)
+
+    def test_missing_kit_assets_fail_without_fallback(self):
         assets = self.p/"marca"
-        assets.mkdir()
-        (assets/"otro.png").write_bytes(pixel())
-        with patch.object(brand, "KIT", self.p):
-            misav.write(assets/"activo.json", {"logo": "otro.png"})
-            self.assertIn("data:image/png", brand.page("demo", "", brand.public()))
-            misav.write(assets/"activo.json", {"logo": "../otro.png"})
-            with self.assertRaises(ValueError):
+        with patch.object(brand,"KIT",self.p), self.assertRaisesRegex(ValueError,"Falta la marca"):
+            brand.public()
+        shutil.copytree(brand.KIT/"marca",assets)
+        for name in brand.APPROVED:
+            target=assets/name
+            original=target.read_bytes()
+            target.unlink()
+            with patch.object(brand,"KIT",self.p), self.assertRaises(ValueError):
+                brand.public()
+            target.write_bytes(original+b" ")
+            with patch.object(brand,"KIT",self.p), self.assertRaises(ValueError):
+                brand.public()
+            target.write_bytes(original)
+
+    def test_manifest_cannot_redirect_or_substitute(self):
+        assets = self.p/"marca"
+        shutil.copytree(brand.KIT/"marca",assets)
+        for name in ("../otro.png", "otro.png", "https://host/logo.svg"):
+            misav.write(assets/"activo.json",{"logo":name})
+            with patch.object(brand,"KIT",self.p), self.assertRaises(ValueError):
                 brand.public()
 
     def test_hostile_svg(self):
+        assets = self.p/"marca"
+        shutil.copytree(brand.KIT/"marca",assets)
         for body in ('<script/>', '<image href="file:///x"/>', '<use href="https://host/x"/>',
                      '<polygon fill="url(x)" points="1,1 1,2 2,2"/>',
                      '<polygon fill="#000000" points="1,2 3,4 5,6" onload="x"/>',
                      '<!DOCTYPE svg [<!ENTITY a SYSTEM "file:///x">]>'):
-            with self.subTest(body=body), self.assertRaises(ValueError):
-                brand.polygons(f'<svg xmlns="{brand.NS}" viewBox="0 0 64 64">{body}</svg>'.encode())
+            (assets/"misav-logo.svg").write_bytes(f'<svg>{body}</svg>'.encode())
+            with self.subTest(body=body), patch.object(brand,"KIT",self.p), self.assertRaises(ValueError):
+                brand.public()
+
+    @unittest.skipUnless(importlib.util.find_spec("reportlab"), "PDF opcional")
+    def test_pdf_size_and_privacy(self):
+        from types import SimpleNamespace
+        from unittest.mock import MagicMock
+        configure(self.p)
+        doc=SimpleNamespace(pagesize=(595,842),leftMargin=72,rightMargin=72,page=3)
+        canvas=MagicMock()
+        brand.furniture(brand.public(),"Resumen")(canvas,doc)
+        canvas.drawImage.assert_called_once()
+        image,x,y,w,h=canvas.drawImage.call_args.args
+        self.assertEqual(image.getSize(),(1725,516))
+        self.assertAlmostEqual(w/h,1725/516)
+        self.assertGreaterEqual(w,260)
+        self.assertGreater(y,842-brand.PDF_TOP)
+        self.assertLess(y+h,842)
+        self.assertLess(x+w,595-72)
+        self.assertTrue(canvas.drawImage.call_args.kwargs["preserveAspectRatio"])
+        self.assertIn(brand.PIE,canvas.drawString.call_args.args[-1])
+        self.assertEqual(canvas.drawRightString.call_args.args[-1],"Página 3")
+        self.assertNotIn("Entidad",str(canvas.mock_calls))
 
     def test_study_ignores_local_settings(self):
         configure(self.p)
@@ -189,7 +247,10 @@ class Identidad(unittest.TestCase):
                                    "practicas": {"pendiente": 1}, "casos": {}})
         self.config.write_bytes(b"invalid")
         self.assertEqual(practicas.study(self.d, sample)["resumen"], summary)
-        self.assertNotIn("Entidad", brand.page("MISAV", "", brand.public()))
+        page=brand.page("MISAV", "", brand.public())
+        self.assertIn(official_image(),page)
+        self.assertNotIn("Entidad",page)
+        self.assertNotIn("data:image/png",page)
 
 
 class Recorridos(unittest.TestCase):
@@ -203,6 +264,7 @@ class Recorridos(unittest.TestCase):
         result = fixture.command("piloto-informe")
         folder = fixture.folder / result["acta"]
         self.assertIn("Entidad sintética", (folder/"acta.html").read_text(encoding="utf8"))
+        self.assertIn(official_image(),(folder/"acta.html").read_text(encoding="utf8"))
         for filename in ("acta.json", "agregado-local.json"):
             data = misav.read(folder/filename)
             self.assertEqual(data["version_marco"], misav.VERSION)
@@ -221,5 +283,6 @@ class Recorridos(unittest.TestCase):
         branded = Path(fixture.cli(*args)["carpeta"])/"acta.html"
         self.assertNotEqual(original, branded)
         self.assertIn("Entidad sintética", branded.read_text(encoding="utf8"))
+        self.assertIn(official_image(),branded.read_text(encoding="utf8"))
         self.assertEqual(misav.digest(original), digest)
         self.assertNotIn("Entidad", branded.with_suffix(".json").read_text(encoding="utf8"))

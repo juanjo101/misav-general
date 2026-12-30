@@ -1,8 +1,8 @@
 # Identidad de los documentos MISAV
 
-La **propuesta gráfica es provisional** y queda pendiente de aprobación. El símbolo combina una M de trazos rectos con una pequeña cuña verde. El nombre MISAV, la versión y los controles de los expedientes se mantienen al cambiarlo.
+La marca aprobada incluye la M azul marino con la verificación verde y el nombre completo del marco. Las actas nuevas incorporan los originales del kit.
 
-![Símbolo provisional de MISAV](../marca/misav.svg)
+![Logo aprobado de MISAV](../marca/misav-logo.svg)
 
 ## Uso predeterminado
 
@@ -15,7 +15,8 @@ La generación funciona desde los comandos habituales. HTML no requiere paquetes
 | `misav.py informe` y actas internas de `flujo.py exportar` | MISAV y organización opcional |
 | `flujo.py practicas` | MISAV y organización opcional en HTML/PDF. La fuente Markdown incluye la versión. |
 | `piloto-autorizar`, `piloto-lote` y `piloto-informe` | MISAV y organización opcional en actas internas, incluso parciales |
-| Resumen técnico saneado | Solo MISAV |
+| Informe de perfil normativo | MISAV y organización opcional |
+| Resumen técnico saneado y ficha técnica imprimible | Solo MISAV |
 | Agregado local y agregado para revisión de estudio | Solo metadato de versión del marco como añadido de identidad al JSON |
 
 Las nuevas salidas JSON no incrustan nombres, rutas ni imágenes de la configuración gráfica. Un acta interna puede contener información del propio expediente. No la comparta como si fuese el agregado saneado. El proceso de revisión humana del agregado sigue vigente y no se transmite información.
@@ -37,10 +38,13 @@ El nombre es texto simple de hasta 64 caracteres latinos compatibles con el PDF.
 - Use PNG estático de 8 bits RGB o RGBA sin entrelazado, hasta 512 KiB, 1600 píxeles por lado y un millón de píxeles en total. Exporte de nuevo un PNG de paleta o JPEG. El lector valida la estructura, CRC, dimensiones, descompresión y filtros, y reconstruye la imagen sin metadatos. El logo de una organización nunca puede ser SVG.
 - Una configuración incompatible impide emitir un informe interno nuevo. Corrija el archivo local y reanude sin recrear el expediente ni editar sus evidencias.
 
-## Sustituir el símbolo de MISAV en una futura revisión del kit
+## Origen e integridad
 
-La persona responsable del kit puede colocar el activo autorizado en `marca/` y cambiar únicamente el nombre en [activo.json](../marca/activo.json), por ejemplo `{"logo":"simbolo.png"}`. La configuración del proyecto no puede cambiar el activo central ni la versión.
+El [manifiesto de marca](../marca/activo.json) identifica el origen, las condiciones generales y las huellas SHA-256 de los originales suministrados. La distribución del kit debe incluir esta carpeta. El proyecto no necesita una carpeta de marca propia.
 
-El [SVG editable provisional](../marca/misav.svg) usa un lienzo cuadrado de 64 unidades y polígonos planos. El perfil admite hasta 32 KiB en UTF-8, raíz SVG con `viewBox="0 0 64 64"`, entre 1 y 64 elementos `polygon` directos, color `fill="#RRGGBB"` y de 3 a 256 pares enteros `x,y` separados por espacios dentro del lienzo. No admite declaraciones XML, DTD, scripts, CSS, referencias, grupos ni trazados arbitrarios. El kit dibuja los polígonos comprobados en PDF y reconstruye el SVG en HTML. Si el diseño definitivo requiere otras formas, exporte su símbolo al perfil PNG anterior. El texto MISAV permanece junto al símbolo.
+- El HTML incorpora el [SVG completo](../marca/misav-logo.svg) en una imagen de datos. La ficha técnica independiente también lleva una copia incrustada para uso sin conexión.
+- ReportLab recibe el [PNG original](../marca/misav-logo.png) de 1725 × 516 píxeles, con transparencia. Lo imprime a 288 puntos de ancho y altura proporcional, en cada página. El PDF codifica la imagen para su formato interno.
+- Los dos archivos están fijados por nombre y SHA-256 en el kit. El generador rechaza una copia incompleta o modificada antes de usarla. Restaure la carpeta de la misma revisión del kit. Una nueva marca requiere una revisión explícita de los originales, del manifiesto, de las huellas, de la ficha independiente y de las pruebas. El proyecto no puede cambiar estos activos ni la versión.
+- El límite de tamaño del logo institucional y la eliminación de sus metadatos siguen aplicándose a los PNG locales. No se admiten SVG facilitados por un proyecto.
 
 Cada acta conserva la presentación incrustada al emitirla. Para un documento manual use un nuevo ID de documento. En prácticas, otra identidad crea otra edición y conserva las anteriores. En el piloto, cada informe se escribe en otra carpeta. Los informes históricos, exportaciones con manifiesto y copias firmadas no se reescriben. No sustituya archivos dentro de un expediente para actualizar la imagen.

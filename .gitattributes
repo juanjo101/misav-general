@@ -1,0 +1,3 @@
+# Preservar los bytes originales también en copias con core.autocrlf.
+marca/misav-logo.svg -text
+marca/misav-logo.png binary
