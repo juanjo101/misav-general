@@ -1,0 +1,298 @@
+{
+  "version": "1.0.0",
+  "fuentes": {
+    "DECRETO": {
+      "jurisdiccion": "DO",
+      "tipo": "decreto",
+      "edicion": "787-26 · 02/11/2026",
+      "ambito": "Sector público e incidencia sobre funciones públicas o actos administrativos, arts. 2 y 3.",
+      "url": "https://ogtic.gob.do/wp-content/uploads/2026/11/Decreto-No-787-26-que-aprueba-Codigo-de-Etica-de-la-IA_compressed.pdf",
+      "informativa": false
+    },
+    "A6": {
+      "jurisdiccion": "DO",
+      "tipo": "norma",
+      "edicion": "NORTIC A6:2016",
+      "ambito": "Desarrollo de software público. §2.02.4 y capítulos III a V.",
+      "url": "https://ogtic.gob.do/wp-content/uploads/2026/06/NORTIC-A6-2016-1.pdf",
+      "informativa": false
+    },
+    "A7": {
+      "jurisdiccion": "DO",
+      "tipo": "norma",
+      "edicion": "NORTIC A7:2025",
+      "ambito": "Gobernanza de seguridad de información y SASI.",
+      "url": "https://ogtic.gob.do/herramientas/nortic-a7-2025/",
+      "informativa": false
+    },
+    "A8": {
+      "jurisdiccion": "DO",
+      "tipo": "norma",
+      "edicion": "NORTIC A8:2025",
+      "ambito": "Controles de ciberseguridad y respuesta a incidentes.",
+      "url": "https://ogtic.gob.do/herramientas/nortic-a8-2025/",
+      "informativa": false
+    },
+    "A9": {
+      "jurisdiccion": "DO",
+      "tipo": "norma",
+      "edicion": "NORTIC A9:2025",
+      "ambito": "Riesgos tecnológicos en instituciones públicas.",
+      "url": "https://ogtic.gob.do/herramientas/nortic-a9-2025/",
+      "informativa": false
+    },
+    "DATOS": {
+      "jurisdiccion": "DO",
+      "tipo": "ley",
+      "edicion": "172-13 · 2013",
+      "ambito": "Protección de datos personales. Verificar alcance, tratamiento y excepciones.",
+      "url": "https://presidencia.gob.do/sites/default/files/statics/transparencia/marco-legal/leyes/Ley-172-13.pdf",
+      "informativa": false
+    },
+    "AI-RMF": {
+      "jurisdiccion": "US",
+      "tipo": "guía",
+      "edicion": "NIST AI RMF 1.0 · 2023",
+      "ambito": "Gestión voluntaria de riesgos de IA.",
+      "url": "https://www.nist.gov/itl/ai-risk-management-framework",
+      "informativa": true
+    },
+    "SSDF": {
+      "jurisdiccion": "US",
+      "tipo": "guía",
+      "edicion": "NIST SP 800-218 v1.1 · 2022",
+      "ambito": "Desarrollo seguro voluntario, salvo incorporación contractual o normativa.",
+      "url": "https://csrc.nist.gov/pubs/sp/800/218/final",
+      "informativa": true
+    },
+    "AI-ACT": {
+      "jurisdiccion": "EU",
+      "tipo": "reglamento",
+      "edicion": "UE 2024/1689",
+      "ambito": "Revisar rol, territorio, destino de resultados y excepciones del art. 2. Aplicación por fases según art. 113 y modificaciones.",
+      "url": "https://eur-lex.europa.eu/eli/reg/2024/1689/oj",
+      "informativa": true,
+      "consulta": [
+        "https://ai-act-service-desk.ec.europa.eu/en/ai-act/article-2",
+        "https://ai-act-service-desk.ec.europa.eu/en/ai-act/article-113"
+      ]
+    },
+    "PLAYBOOK": {
+      "jurisdiccion": "GB",
+      "tipo": "guía",
+      "edicion": "AI Playbook · 2025",
+      "ambito": "Uso gubernamental de IA en Reino Unido.",
+      "url": "https://www.gov.uk/government/publications/ai-playbook-for-the-uk-government/artificial-intelligence-playbook-for-the-uk-government-html",
+      "informativa": true
+    },
+    "AIA": {
+      "jurisdiccion": "CA",
+      "tipo": "guía",
+      "edicion": "AIA · página federal canadiense, 2026-09-15",
+      "ambito": "Evaluación en el ámbito de decisiones administrativas federales sujetas a la directiva canadiense.",
+      "url": "https://www.canada.ca/en/government/system/digital-government/digital-government-innovations/responsible-use-ai/automated-decision-making/algorithmic-impact-assessment.html",
+      "informativa": true
+    },
+    "PCM": {
+      "jurisdiccion": "PE",
+      "tipo": "decreto",
+      "edicion": "DS 115-2025-PCM",
+      "ambito": "Reglamento de la Ley 31814. Evaluar el uso y alcance en Perú.",
+      "url": "https://www.gob.pe/institucion/pcm/normas-legales/7133522-115-2025-pcm",
+      "informativa": true
+    },
+    "CONPES": {
+      "jurisdiccion": "CO",
+      "tipo": "estrategia",
+      "edicion": "CONPES 4144 · 2025",
+      "ambito": "Política nacional colombiana de IA.",
+      "url": "https://normograma.mintic.gov.co/mintic/compilacion/docs/CONPES_DNP_4144_2025.htm",
+      "informativa": true
+    },
+    "ESTRATEGIA": {
+      "jurisdiccion": "UY",
+      "tipo": "estrategia",
+      "edicion": "Estrategia IA 2024–2030",
+      "ambito": "Lineamientos nacionales de Uruguay.",
+      "url": "https://www.gub.uy/agencia-gobierno-electronico-sociedad-informacion-conocimiento/comunicacion/publicaciones/estrategia-nacional-inteligencia-artificial-2024-2030",
+      "informativa": true
+    },
+    "ISO42001": {
+      "jurisdiccion": "INT",
+      "tipo": "norma",
+      "edicion": "ISO/IEC 42001:2023",
+      "ambito": "Sistema de gestión de IA. Referencia informativa sin certificación.",
+      "url": "https://www.iso.org/standard/42001",
+      "informativa": true
+    },
+    "ISO23894": {
+      "jurisdiccion": "INT",
+      "tipo": "guía",
+      "edicion": "ISO/IEC 23894:2023",
+      "ambito": "Gestión de riesgos de IA. Referencia informativa.",
+      "url": "https://www.iso.org/standard/77304.html",
+      "informativa": true
+    }
+  },
+  "controles": {
+    "PRIVACIDAD": {
+      "fuente": "DATOS",
+      "gate": "G1",
+      "responsable": "Responsable de datos",
+      "obligacion": "Determinar aplicabilidad de la ley y base de tratamiento",
+      "evidencia": "Inventario, finalidad, acceso y conservación",
+      "condicion": "Datos personales, sensibles o clasificación por determinar"
+    },
+    "PERSONAL": {
+      "fuente": "DATOS",
+      "gate": "G1",
+      "responsable": "Titular del proyecto",
+      "obligacion": "Delimitar uso personal o académico y circulación prevista",
+      "evidencia": "Justificación de alcance y terceros afectados",
+      "condicion": "Uso personal o académico en RD"
+    },
+    "PRIVADO": {
+      "fuente": "DATOS",
+      "gate": "G2",
+      "responsable": "Responsable del servicio",
+      "obligacion": "Revisar contratos, proveedores y transferencias",
+      "evidencia": "Mapa de tratamiento y responsabilidades",
+      "condicion": "Uso privado en RD"
+    },
+    "DISENO": {
+      "fuente": "A6",
+      "gate": "G2",
+      "responsable": "Arquitectura",
+      "obligacion": "Trazar requisitos, aceptación, plan, prototipo, arquitectura y pruebas",
+      "evidencia": "Diseño y plan de aceptación revisados",
+      "condicion": "Desarrollo o mejora de software público"
+    },
+    "MIGRACION": {
+      "fuente": "A6",
+      "gate": "G4",
+      "responsable": "Operaciones",
+      "obligacion": "Revisar migración, base de datos, respaldo y versión",
+      "evidencia": "Plan de migración, restauración y reversión probado",
+      "condicion": "Cambios de versión o persistencia"
+    },
+    "SASI": {
+      "fuente": "A7",
+      "gate": "G2",
+      "responsable": "Seguridad",
+      "obligacion": "Revisar política institucional de seguridad",
+      "evidencia": "Matriz de controles y responsables",
+      "condicion": "Sistema en entidad pública"
+    },
+    "CIBER": {
+      "fuente": "A8",
+      "gate": "G3",
+      "responsable": "Seguridad",
+      "obligacion": "Validar controles y respuesta a incidentes",
+      "evidencia": "Resultados técnicos y protocolo de respuesta",
+      "condicion": "Activos digitales públicos"
+    },
+    "RIESGOS": {
+      "fuente": "A9",
+      "gate": "G2",
+      "responsable": "Control interno",
+      "obligacion": "Evaluar riesgos tecnológicos",
+      "evidencia": "Registro de riesgos y tratamiento",
+      "condicion": "Tecnología institucional"
+    },
+    "AMBITO-IA": {
+      "fuente": "DECRETO",
+      "gate": "G1",
+      "responsable": "Responsable jurídico",
+      "obligacion": "Evaluar arts. 2 y 3, incluso asistentes de programación que incidan en funciones públicas o actos",
+      "evidencia": "Dictamen de aplicabilidad y clasificación de impacto",
+      "condicion": "Uso de IA o incidencia pendiente de aclarar"
+    },
+    "REGISTRO": {
+      "fuente": "DECRETO",
+      "gate": "G4",
+      "responsable": "Unidad de gobernanza",
+      "obligacion": "Revisar registro, unidad y responsables conforme al art. 11",
+      "evidencia": "Ficha institucional, titular responsable y constancia del registro",
+      "condicion": "IA en ámbito público aplicable"
+    },
+    "SUPERVISION": {
+      "fuente": "DECRETO",
+      "gate": "G3",
+      "responsable": "Responsable del sistema",
+      "obligacion": "Verificar supervisión humana, corrección de errores e incidentes",
+      "evidencia": "Pruebas de supervisión y procedimiento de incidentes",
+      "condicion": "IA en ámbito público aplicable"
+    },
+    "RECURSOS": {
+      "fuente": "DECRETO",
+      "gate": "G4",
+      "responsable": "Atención ciudadana",
+      "obligacion": "Evaluar transparencia, revisión humana y vías de recurso",
+      "evidencia": "Avisos, canales y procedimiento comprobados",
+      "condicion": "Trámite o decisión que afecta a personas"
+    },
+    "PLAZO": {
+      "fuente": "DECRETO",
+      "gate": "G4",
+      "responsable": "Responsable jurídico",
+      "obligacion": "Comprobar publicación en Gaceta. Art. 14 prevé 180 días calendario desde publicación, sin computar aquí el vencimiento",
+      "evidencia": "Referencia oficial de publicación y revisión de disposiciones transitorias",
+      "condicion": "Entidad sujeta al régimen transitorio"
+    },
+    "EIED": {
+      "fuente": "DECRETO",
+      "gate": "G4",
+      "responsable": "Responsable del sistema",
+      "obligacion": "Aportar la evaluación de impacto ético y de derechos de la versión evaluada",
+      "evidencia": "EIED final con alcance y responsable",
+      "condicion": "Alto impacto público confirmado o bajo revisión"
+    },
+    "DIGEIG": {
+      "fuente": "DECRETO",
+      "gate": "G4",
+      "responsable": "DIGEIG",
+      "obligacion": "Verificar aprobación aplicable de la EIED según art. 7",
+      "evidencia": "Constancia de aprobación DIGEIG y condiciones atendidas",
+      "condicion": "Alto impacto público confirmado o bajo revisión"
+    }
+  },
+  "perfiles": {
+    "DO-PERSONAL": {
+      "version": "1.0.0",
+      "controles": [
+        "PERSONAL",
+        "PRIVACIDAD"
+      ]
+    },
+    "DO-PRIVATE": {
+      "version": "1.0.0",
+      "controles": [
+        "PRIVADO",
+        "PRIVACIDAD"
+      ]
+    },
+    "DO-GOV": {
+      "version": "1.0.0",
+      "controles": [
+        "PRIVACIDAD",
+        "DISENO",
+        "MIGRACION",
+        "SASI",
+        "CIBER",
+        "RIESGOS",
+        "AMBITO-IA",
+        "REGISTRO",
+        "SUPERVISION",
+        "RECURSOS",
+        "PLAZO"
+      ]
+    },
+    "DO-GOV-IA-HIGH": {
+      "version": "1.0.0",
+      "controles": [
+        "EIED",
+        "DIGEIG"
+      ]
+    }
+  }
+}

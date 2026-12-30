@@ -39,6 +39,8 @@ def emit(f, d, s, reason=None):
     lines = ["MISAV | Piloto técnico local · Firma pendiente", document["fecha"],
              "Estado del informe · " + state, action]
     if s:
+        ref = m.perfiles.summary(d)
+        document["perfil_normativo"] = ref
         decision = m.read(d / "autorizacion.json")
         a = decision["propuesta"]
         plan = a["plan"]
@@ -72,6 +74,7 @@ def emit(f, d, s, reason=None):
                       a["base"]["rama"] + " · base " + a["base"]["head"], "Revisión evaluada " + rev,
                       "Inventario · " + json.dumps(plan["inventario"], ensure_ascii=False),
                       "Suite · " + plan["suite_base"], "Controles técnicos derivados de la decisión inicial"])
+        lines.insert(-1, "Perfil normativo · " + m.perfiles.caption(ref))
         lines += [f'{k} · {g.get("control","")} · {g["estado"]} {g.get("fecha","")}' for k, g in gates.items()]
         lines += [r["id"] + " · " + r["criterio"] for r in plan["requisitos"]]
         for x, t in zip(cases, plan["pruebas"]):

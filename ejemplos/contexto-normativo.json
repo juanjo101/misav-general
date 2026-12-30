@@ -1,0 +1,13 @@
+{
+  "jurisdicciones": [
+    "DO",
+    "EU"
+  ],
+  "sector": "gobierno",
+  "uso_ia": "decisiones_derechos",
+  "impacto_ia": "alto",
+  "datos": "sinteticos",
+  "incidencia_publica": "si",
+  "adicionales": [],
+  "conflictos": []
+}

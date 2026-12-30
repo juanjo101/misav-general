@@ -124,6 +124,14 @@ def check_linked(path):
     data=local_json(folder,"control-cambio.json",dict)
     meta=local_json(folder,"metadata.json",dict)
     errors=check(data)
+    if __package__:
+        from . import perfiles
+    else:
+        import perfiles
+    try:
+        perfiles.verified(folder)
+    except (ValueError, OSError, KeyError, TypeError, AttributeError):
+        errors.append("Perfil normativo incoherente")
     for key in ("id","version_marco","riesgo","modo","responsable"):
         if data.get(key)!=meta.get(key):
             errors.append(f"metadata/control: {key} no coincide")

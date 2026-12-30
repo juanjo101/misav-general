@@ -4,6 +4,16 @@ Autor: Juan José Díaz Nerio · Diciembre de 2026 · Versión de trabajo para a
 
 Recursos de referencia derivados del libro *Más allá del Prompt*. El marco no es una norma oficial, certificación ni demostración de eficacia. El autor definirá los términos de distribución antes de publicar o comercializar el repositorio.
 
+## Añadir controles normativos a un cambio
+
+Revise los [perfiles normativos](docs/PERFILES.md) antes de iniciar. El núcleo MISAV se conserva en todas las modalidades. Las reglas de jurisdicción, sector, uso de IA y datos se suman a los controles del marco. R1/R2/R3 es una clasificación técnica distinta del impacto jurídico. Sin clasificación suficiente, la liberación real queda pendiente. La herramienta nunca despliega ni autoriza producción.
+
+```text
+python tools/flujo.py perfil-prever --perfil ejemplos/contexto-normativo.json --riesgo R2
+```
+
+Use `--perfil archivo.json` al iniciar un expediente tradicional o crear uno manualmente. En el piloto delegado incluya el objeto en `contexto_normativo` del plan antes de solicitar la decisión. El ejemplo es sintético y la referencia europea solo orienta la revisión del alcance aplicable.
+
 ## Identidad de los documentos
 
 La [propuesta gráfica provisional](docs/IDENTIDAD.md) aparece en las nuevas actas y los informes HTML/PDF. Una organización puede añadir su nombre y PNG local en los documentos internos. El pie conserva MISAV y la versión del marco. Los resúmenes saneados excluyen la identidad de la organización. El [símbolo editable](marca/misav.svg) queda pendiente de aprobación y puede sustituirse sin editar las evidencias emitidas.

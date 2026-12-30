@@ -57,6 +57,7 @@ def locate(p,c):
     for name in ("flujo.json","metadata.json","control-cambio.json","evidencias.json","plan-verificacion.json","evidencias","artefactos"):
         v.ordinary(raw,name)
     d=misav.dossier(p,c)
+    misav.perfiles.verified(d)
     s=ce.local_json(d,"flujo.json",dict)
     if s.get("version")!=VERSION or s.get("cambio")!=c or type(s.get("paso")) is not int or s["paso"] not in range(len(ORDER)+1):
         raise ValueError("Encabezado de flujo incompatible; revisión humana")
@@ -208,7 +209,7 @@ def require_coverage(d,s,revision):
     if baseline_pending(d,s,s["snapshot"]):raise ValueError("Falta baseline reproducible o recuperación")
     incomplete=[t["id"] for t in plan_status(d,s,revision) if t["estado"] not in ("cumple","no_aplica") or (t["red_green_requerido"] and not t["red_green_verificado"])]
     if incomplete:raise ValueError("Verificación incompleta/fallida para la revisión actual: "+", ".join(incomplete))
-def start(p,c,titulo,riesgo,modo,origin=None,reason=None):
+def start(p,c,titulo,riesgo,modo,origin=None,reason=None,perfil=None):
     # No iniciar si hay cambios de usuario. Antes de escribir, caller confirma
     # ambiente aislado. No se ejecutan scripts de proyecto ni se editan AGENTS existentes.
     before=snapshot(p)
@@ -219,9 +220,10 @@ def start(p,c,titulo,riesgo,modo,origin=None,reason=None):
     if origin:
         if not ce.filled(reason):raise ValueError("Indique motivo y nuevo alcance de la propuesta")
         prior=proposal(p,origin)
+    misav.perfiles.resolve(perfil,riesgo)
     if not (p/".misav").exists():misav.init(p)
     else:misav.cfg(p)
-    d=misav.create(p,c,titulo,riesgo,"Rol técnico autorizado",modo)
+    d=misav.create(p,c,titulo,riesgo,"Rol técnico autorizado",modo,perfil)
     ctl=ce.local_json(d,"control-cambio.json",dict)
     ctl["entorno"]="local, aislamiento declarado";misav.write(d/"control-cambio.json",ctl)
     s={"version":VERSION,"cambio":c,"riesgo":riesgo,"modo":modo,"inicio":misav.now(),"paso":0,"snapshot":snapshot(p),"baseline":before,"eventos":[],"denegado":False}
@@ -761,6 +763,8 @@ def link(p,c,origin,eid,test_id,file=None,confirm=False):
             "fecha_original":info["fecha_original"]}
 
 def main():
+    if len(sys.argv)>1 and sys.argv[1].startswith("perfil-"):
+        return misav.perfiles.main(sys.modules[__name__])
     if len(sys.argv)>1 and sys.argv[1].startswith("piloto-"):
         if __package__:
             from . import delegado
@@ -769,7 +773,7 @@ def main():
         return delegado.main(sys.modules[__name__])
     a=argparse.ArgumentParser(description=__doc__,epilog=(
         "Tradicional por defecto. Solo para proyectos existentes R1/R2 en copia aislada, "
-        "consulte piloto-proponer --help. Para proyectos nuevos use el flujo tradicional."))
+        "consulte piloto-proponer --help. Para proyectos nuevos use el flujo tradicional. Perfiles opcionales en perfil-prever --help."))
     sub=a.add_subparsers(dest="cmd",required=True)
     for name in ("diagnostico","iniciar","siguiente","registrar","prueba","decision","exportar","revisar-deriva","reconciliar-e6","registrar-desviacion-g2","preflight","ejecutar","revisar-red","vincular-red","practicas","revisar-estudio","preparar-estudio"):
         p=sub.add_parser(name);p.add_argument("--proyecto",type=Path,required=True)
@@ -787,6 +791,7 @@ def main():
             p.add_argument("--archivo",required=True)
             p.add_argument("--confirmar-humano",action="store_true")
         if name=="iniciar":
+            p.add_argument("--perfil",type=Path)
             p.add_argument("--origen")
             p.add_argument("--motivo")
             p.add_argument("--titulo",required=True);p.add_argument("--riesgo",choices=["R1","R2","R3"],required=True);p.add_argument("--modo",choices=["real","simulado"],required=True);p.add_argument("--confirmar-aislado",action="store_true")
@@ -828,7 +833,7 @@ def dispatch(o,p):
         if o.cmd=="diagnostico":r=snapshot(p)
         elif o.cmd=="iniciar":
             if not o.confirmar_aislado:raise ValueError("Confirme ambiente aislado autorizado")
-            r=start(p,o.cambio,o.titulo,o.riesgo,o.modo,o.origen,o.motivo)
+            r=start(p,o.cambio,o.titulo,o.riesgo,o.modo,o.origen,o.motivo,misav.perfiles.context(o.perfil))
         elif o.cmd=="siguiente":r=status(p,o.cambio)
         elif o.cmd=="registrar":
             if not o.confirmar_sanitizado:raise ValueError("Revisión/saneamiento previo obligatorio")

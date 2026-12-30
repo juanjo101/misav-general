@@ -4,9 +4,9 @@ import argparse, hashlib, html, json, os, re, shutil, sys, tempfile
 from datetime import datetime, timezone
 from pathlib import Path
 if __package__:
-    from . import verificacion as v, identidad
+    from . import verificacion as v, identidad, perfiles
 else:
-    import verificacion as v, identidad
+    import verificacion as v, identidad, perfiles
 ROOT=Path(__file__).resolve().parents[1]
 VERSION=identidad.VERSION_MARCO
 STAGES={f"E{i}" for i in range(1,9)}
@@ -69,18 +69,20 @@ def init(project):
     else:
         print("AGENTS.md existente conservado. Integre manualmente las referencias a .misav/.")
     return q
-def create(project,change,titulo,riesgo,responsable,modo):
+def create(project,change,titulo,riesgo,responsable,modo,perfil=None):
     q=cfg(project)
     p=under(q/"expedientes"/ident(change),q)
     if p.exists() or p.is_symlink():raise ValueError("El expediente existe: no se sobreescribe")
     if riesgo not in {"R1","R2","R3"} or modo not in {"real","simulado"}:raise ValueError("Riesgo o modo inválido")
     if not titulo.strip() or not responsable.strip():raise ValueError("Título y responsable obligatorios")
+    profile=perfiles.resolve(perfil,riesgo)
     p.mkdir(parents=True)
     for x in ("evidencias","actas/pendientes","actas/firmadas","artefactos"): (p/x).mkdir(parents=True)
     m={"id":change,"version_marco":VERSION,"titulo":titulo,"riesgo":riesgo,"responsable":responsable,"modo":modo,"creado":now(),"estado":"borrador"}
+    m["perfil_normativo"]=perfiles.bind(p,profile)
     write(p/"metadata.json",m);write(p/"evidencias.json",[]);write(p/"documentos.json",[]);write(p/"firmas.json",[])
     c=read(q/"plantillas/control-cambio.json")
-    c.update({"id":change,"version_marco":VERSION,"objetivo":titulo,"riesgo":riesgo,"responsable":responsable,"modo":modo})
+    c.update({"perfil_normativo":m["perfil_normativo"],"id":change,"version_marco":VERSION,"objetivo":titulo,"riesgo":riesgo,"responsable":responsable,"modo":modo})
     write(p/"control-cambio.json",c)
     for f in (q/"plantillas/etapas").glob("A*.md"):
         shutil.copy2(f,p/"artefactos"/f.name)
@@ -141,6 +143,8 @@ def report(project,change,doc,fmt,gate="expediente"):
         if m.get("version_marco")!=VERSION or c.get("version_marco")!=VERSION:
             raise ValueError("Versión de marco incompatible. Conservar los documentos anteriores")
         theme=identidad.internal(p)
+        ref=perfiles.summary(p)
+        lines.append(("Perfil normativo",perfiles.caption(ref)))
         lines.insert(0,("Documento",doc));lines.insert(1,("Tipo",gate))
         # A1-A8 and G1-G5 are shown as user-entered declarations, not verified decisions.
         arts=c.get("artefactos") if isinstance(c.get("artefactos"),dict) else {}
@@ -195,7 +199,7 @@ def report(project,change,doc,fmt,gate="expediente"):
             footer=identidad.furniture(theme,"Uso interno · Borrador sin firma")
             SimpleDocTemplate(str(target),pagesize=letter,leftMargin=57,rightMargin=57,topMargin=77,bottomMargin=54,title=f"MISAV {doc}").build(story,onFirstPage=footer,onLaterPages=footer)
         docs=read(p/"documentos.json")
-        docs.append({"version_marco":VERSION,"id":doc,"tipo":gate,"archivo":str(target.relative_to(p)).replace(os.sep,"/"),"sha256":digest(target),"fecha":now(),"manifest_sha256":digest(p/"evidencias.json"),"control_sha256":digest(p/"control-cambio.json"),"estado":"borrador"})
+        docs.append({"perfil_normativo":ref,"version_marco":VERSION,"id":doc,"tipo":gate,"archivo":str(target.relative_to(p)).replace(os.sep,"/"),"sha256":digest(target),"fecha":now(),"manifest_sha256":digest(p/"evidencias.json"),"control_sha256":digest(p/"control-cambio.json"),"estado":"borrador"})
         write(p/"documentos.json",docs)
         return target
 def archive(project,change,doc,archivo,mode,actor,verification,confirmed):
@@ -240,6 +244,7 @@ def main():
         s=sub.add_parser(cmd);s.add_argument("--proyecto",required=True)
         if cmd!="init":s.add_argument("--cambio",required=True)
         if cmd=="crear":
+            s.add_argument("--perfil",type=Path)
             s.add_argument("--titulo",required=True);s.add_argument("--riesgo",required=True,choices=["R1","R2","R3"]);s.add_argument("--responsable",required=True);s.add_argument("--modo",required=True,choices=["real","simulado"])
         if cmd=="registrar":
             for arg in ("etapa","tipo","estado","revision","entorno","origen","ejecutor","esperado","observado"):s.add_argument("--"+arg,required=True)
@@ -252,7 +257,7 @@ def main():
     a=ap.parse_args()
     try:
         if a.cmd=="init":r=init(a.proyecto)
-        elif a.cmd=="crear":r=create(a.proyecto,a.cambio,a.titulo,a.riesgo,a.responsable,a.modo)
+        elif a.cmd=="crear":r=create(a.proyecto,a.cambio,a.titulo,a.riesgo,a.responsable,a.modo,perfiles.context(a.perfil))
         elif a.cmd=="registrar":r=register(a.proyecto,a.cambio,a.etapa,a.tipo,a.estado,a.revision,a.entorno,a.origen,a.ejecutor,a.esperado,a.observado,a.archivo,a.confirmar_sanitizado,a.requisito,a.comando,a.duracion_ms,a.codigo_salida)
         elif a.cmd=="informe":r=report(a.proyecto,a.cambio,a.documento,a.formato,a.tipo)
         elif a.cmd=="archivar":r=archive(a.proyecto,a.cambio,a.documento,a.archivo,a.modalidad,a.responsable,a.verificacion,a.confirmar_sanitizado)

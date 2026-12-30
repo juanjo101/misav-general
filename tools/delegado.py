@@ -101,7 +101,9 @@ def proposal(f, p, c, raw, plan, risk, mode, expiry, budget, limit):
             or base["rama"].lower() in {"refs/heads/main", "refs/heads/master"}):
         raise ValueError("Use copia aislada limpia con rama local de trabajo")
     scope = inventory(p, f.validate_plan(plan), base["head"])
-    return {"modalidad": "delegado-existente-v1", "cambio": c, "modo": mode, "riesgo": risk,
+    profile = m.perfiles.resolve(plan.get("contexto_normativo"), risk)
+    return {"perfil_normativo": profile, "perfil_sha256": m.perfiles.digest(profile),
+            "modalidad": "delegado-existente-v1", "cambio": c, "modo": mode, "riesgo": risk,
             "base": base, "ambiente": "local aislado declarado, datos sintéticos",
             "interprete": [sys.implementation.name, sys.version.split()[0], sys.platform],
             "extras_detectados": {pkg: importlib.util.find_spec(pkg) is not None
@@ -152,7 +154,8 @@ def authorize(f, p, c, opts):
         shutil.copytree(m.ROOT / "proyecto-base" / ".misav", root)
     v.ordinary(p, Path(".misav") / "expedientes" / c)
     v.ordinary(root, "plantillas/etapas")
-    d = m.create(p, c, plan["alcance"], a["riesgo"], decision["rol"], a["modo"])
+    d = m.create(p, c, plan["alcance"], a["riesgo"], decision["rol"], a["modo"],
+                 plan.get("contexto_normativo"))
     for filename, data in (("plan-verificacion.json", raw), ("autorizacion.json", original)):
         with (d / filename).open("xb") as stream:
             stream.write(data)
@@ -187,6 +190,9 @@ def checked(f, d, c):
     if s["cambio"] != c or s["sello"] != seal(d, s):
         raise ValueError("Expediente, decisión, plan o manifiesto alterado")
     a = ce.local_json(d, "autorizacion.json", dict)["propuesta"]
+    bound = m.perfiles.verified(d)
+    if bound != a.get("perfil_normativo") or (bound and a.get("perfil_sha256") != m.perfiles.digest(bound)):
+        raise ValueError("Perfil diferente de la propuesta autorizada")
     if (a["cambio"] != c or a["riesgo"] not in ("R1", "R2") or f.load_plan(d, s) != a["plan"]
             or m.digest(d / "autorizacion.json") != s["autorizacion_sha256"]
             or s["controles"]["G2"]["fuente"] != s["autorizacion_sha256"]):

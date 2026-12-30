@@ -147,7 +147,7 @@ def build(d, s, plan, matrix):
             ref.update(origen=origin["origen"],ev_original=origin["ev"],fecha_original=origin["fecha_original"],
                        revision_original=origin["revision_red"],sha256_original=origin["evidencia_sha256"])
         refs.append(ref)
-    return {"aviso":NOTICE,"cambio":meta["id"],"objetivo":meta["titulo"],"version":meta["version_marco"],
+    return {"perfil_normativo":misav.perfiles.summary(d),"aviso":NOTICE,"cambio":meta["id"],"objetivo":meta["titulo"],"version":meta["version_marco"],
             "modo":meta["modo"],"riesgo":meta["riesgo"],"responsable":meta["responsable"],
             "entorno":ctl["entorno"],"fecha":s["eventos"][-1]["fecha"] if s["eventos"] else s["inicio"],
             "base":s["baseline"]["head"],"revision":head,"resultado":result,"reglas":s["snapshot"]["reglas"],
@@ -159,6 +159,7 @@ def build(d, s, plan, matrix):
 def sections(data):
     yield "Identificación", [(key,str(data[key])) for key in
           ("cambio","objetivo","version","modo","riesgo","responsable","entorno","fecha","resultado","base","revision")]
+    yield "Revisión normativa", [("Perfil y huella", misav.perfiles.caption(data["perfil_normativo"]))]
     yield "Matriz de buenas prácticas", [
         (f'{p["control"]} · {p["practica"]}',
          f'{p["estado"]} · {p["artefacto"]} {p["ev"] or "pendiente"} · {p["gate"]} {p["decision"] or "pendiente"}'

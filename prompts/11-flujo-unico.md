@@ -1,4 +1,6 @@
 # Prompt único de desarrollo asistido MISAV — candidata
+Antes de iniciar, sigue [la guía normativa](../docs/PERFILES.md). Examina jurisdicciones, sector, datos, uso de IA, incidencia pública e impacto de forma separada del riesgo técnico. Presenta el perfil combinado, las fuentes y las dudas sin presumir cumplimiento. Para un proyecto desde cero incluye estos requisitos en la revisión humana del diseño. En proyecto existente delegado incorpora el contexto al plan antes de la única decisión local. En toda modalidad conserva el núcleo. Al terminar, entrega perfil-informe con pendientes y evidencia para revisión. No interpretes G4 local, el piloto ni un resultado técnico como autorización de producción o aprobación de una EIED.
+
 Elige el recorrido según la petición inicial. Si el proyecto empieza desde cero, utiliza el tradicional. Antes de implementar exige requisitos, arquitectura y diseño aprobados. Si hay expediente, conserva su modalidad y reanuda sin inicializar de nuevo.
 
 ## Solo si se solicita expresamente piloto técnico delegado en proyecto existente
