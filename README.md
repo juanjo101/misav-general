@@ -4,6 +4,10 @@ Autor: Juan José Díaz Nerio · Diciembre de 2026 · Versión de trabajo para a
 
 Recursos de referencia derivados del libro *Más allá del Prompt*. El marco no es una norma oficial, certificación ni demostración de eficacia. El autor definirá los términos de distribución antes de publicar o comercializar el repositorio.
 
+## Identidad de los documentos
+
+La [propuesta gráfica provisional](docs/IDENTIDAD.md) aparece en las nuevas actas y los informes HTML/PDF. Una organización puede añadir su nombre y PNG local en los documentos internos. El pie conserva MISAV y la versión del marco. Los resúmenes saneados excluyen la identidad de la organización. El [símbolo editable](marca/misav.svg) queda pendiente de aprobación y puede sustituirse sin editar las evidencias emitidas.
+
 ## Evaluación científica y acceso al piloto
 MISAV General es la edición de referencia para el estudio. Este repositorio contiene una versión de trabajo; el lanzamiento oficial acompañará el artículo científico. General contiene el núcleo completo, no exige adquirir MISAV Pro y deberá congelarse en una revisión identificable antes del pilotaje. La documentación en [estudio/](estudio/README.md) reúne protocolo, instrumentos F0–F7 (versión candidata 0.2), información de participación y un borrador de consentimiento. El acceso al paquete de pilotaje estará sujeto a inscripción voluntaria y consentimiento informado; cada participante aportará los instrumentos que le correspondan, con derecho a omitir respuestas o retirarse sin penalización. El acceso al kit general no se condicionará a participar. **Inscripciones y recolección no activadas:** faltan las autorizaciones y condiciones indicadas en [el control de activación](estudio/ACTIVACION.md). No se recibirán datos de investigación en este repositorio.
 

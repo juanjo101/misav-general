@@ -520,9 +520,11 @@ def export(p,c):
             yield(group,"")
             for row in summary[group]:yield(" / ".join(row.keys())," / ".join(str(x) for x in row.values()))
     if not h.exists():
-        h.write_text('<!doctype html><html lang="es"><meta charset="utf-8"><title>MISAV</title><h1>MISAV — resumen técnico</h1><table>'+''.join('<tr><th>'+html.escape(a)+'</th><td>'+html.escape(b)+'</td></tr>' for a,b in lines())+'</table>',encoding="utf8")
+        body='<h1>Resumen técnico</h1><table>'+''.join(
+            '<tr><th>'+html.escape(a)+'</th><td>'+html.escape(b)+'</td></tr>' for a,b in lines())+'</table>'
+        h.write_text(misav.identidad.page("Resumen MISAV",body,misav.identidad.public()),encoding="utf8")
     pdf_state="disponible" if pdf.exists() else "no_disponible"
-    if not pdf.exists():
+    if not manifest.exists() and not pdf.exists():
         try:
             from reportlab.platypus import SimpleDocTemplate,Paragraph,Spacer
             from reportlab.lib.styles import getSampleStyleSheet
@@ -530,8 +532,11 @@ def export(p,c):
         except ImportError:pass
         else:
             story=[Paragraph(html.escape(a)+": "+html.escape(b),styles["BodyText"]) for a,b in lines()]
-            SimpleDocTemplate(str(pdf),title="MISAV resumen técnico").build(story);pdf_state="disponible"
-    misav.write(manifest,{f.name:ce.digest(f) for f in (j,h,pdf) if f.is_file()})
+            footer=misav.identidad.furniture(misav.identidad.public(),"Resumen técnico · Revisión pendiente")
+            SimpleDocTemplate(str(pdf),title="MISAV resumen técnico",topMargin=77,bottomMargin=54).build(
+                story,onFirstPage=footer,onLaterPages=footer)
+            pdf_state="disponible"
+    if not manifest.exists():misav.write(manifest,{f.name:ce.digest(f) for f in (j,h,pdf) if f.is_file()})
     report=practicas.issue(d,practice_data(d,s))
     return {"estado":"exportado_borrador","json":str(j),"html":str(h),"pdf":str(pdf) if pdf_state=="disponible" else None,"pdf_estado":pdf_state,"transmision":False,"acta_practicas":report}
 def criterion(plan, case):

@@ -242,6 +242,7 @@ class Local(unittest.TestCase):
         self.stage("E5")
         self.run_case("final")
         self.stage("E6")
+        misav.write(self.p/".misav/identidad.local.json", {"nombre":"Entidad sintética reservada"})
         data=self.finish()
         self.assertEqual((data["total_incidentes"],data["ejecuciones_previas"],data["ejecuciones_actuales"]),(1,2,1))
         self.assertFalse(data["matriz_verificacion"][0]["red_green_verificado"])
@@ -260,7 +261,12 @@ class Local(unittest.TestCase):
         self.assertFalse(export["transmision"])
         aggregate=misav.read(Path(export["archivo"]))
         self.assertEqual(aggregate,candidate["resumen"])
-        self.assertEqual(set(aggregate),{"practicas","casos","tipo"})
+        self.assertNotIn("Entidad",json.dumps(aggregate))
+        self.assertNotIn("Entidad",(self.folder/"exportacion/resumen-tecnico.html").read_text(encoding="utf8"))
+        internal=self.folder/"actas/pendientes/FLUJO-INTERNO-HTML.html"
+        self.assertIn("Entidad sintética reservada",internal.read_text(encoding="utf8"))
+        self.assertEqual(set(aggregate),{"practicas","casos","tipo","version_marco"})
+        self.assertEqual(aggregate["version_marco"],misav.VERSION)
         self.command(*args,"--confirmar-humano",code=1)
         ref=self.folder/"evidencias/EV-0001.txt"
         ref.write_bytes(b"tampered")

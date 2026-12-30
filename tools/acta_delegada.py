@@ -13,7 +13,7 @@ else:
     import verificacion as v
 
 
-def pdf(path, lines):
+def pdf(path, lines, theme):
     try:
         from reportlab.lib.styles import getSampleStyleSheet
         from reportlab.platypus import SimpleDocTemplate, Paragraph
@@ -22,16 +22,20 @@ def pdf(path, lines):
     styles = getSampleStyleSheet()
     body = [Paragraph(html.escape(line), styles["Heading2" if i == 0 else "BodyText"])
             for i, line in enumerate(lines)]
-    SimpleDocTemplate(str(path), title="MISAV | Piloto técnico local", author="MISAV").build(body)
+    footer = m.identidad.furniture(theme, "Piloto técnico · Uso interno · Firma pendiente")
+    SimpleDocTemplate(str(path), title="MISAV | Piloto técnico local", author="MISAV",
+                      topMargin=77, bottomMargin=54, leftMargin=48, rightMargin=48).build(
+                          body, onFirstPage=footer, onLaterPages=footer)
     return "generado"
 
 
 def emit(f, d, s, reason=None):
     state = "bloqueado" if reason else s["fase"]
     action = reason or s["accion"]
-    document = {"estado": state, "fecha": m.now(), "accion": action, "firma": "pendiente",
+    theme = m.identidad.internal(d)
+    document = {"version_marco": m.VERSION, "estado": state, "fecha": m.now(), "accion": action, "firma": "pendiente",
                 "produccion_autorizada": False, "integridad": "verificada" if s else "no_verificable"}
-    totals = {"estado": state, "revision_manual_pendiente": True}
+    totals = {"version_marco": m.VERSION, "estado": state, "revision_manual_pendiente": True}
     lines = ["MISAV | Piloto técnico local · Firma pendiente", document["fecha"],
              "Estado del informe · " + state, action]
     if s:
@@ -99,12 +103,9 @@ def emit(f, d, s, reason=None):
         body += "<h2>Evidencias locales</h2>" + " ".join(
             '<a href="../../../' + e["archivo"] + '">' + e["ev"] + "</a>" for e in attempts)
     (folder / "acta.html").write_text(
-        '<!doctype html><html lang="es"><meta charset="utf-8"><title>Acta técnica MISAV</title>'
-        '<style>body{font:11pt/1.45 sans-serif;max-width:54rem;margin:2rem auto;overflow-wrap:anywhere}'
-        'p:first-child{font-size:18pt;color:#145565}p{break-inside:avoid}</style><body>' +
-        body + "</body></html>", encoding="utf8")
+        m.identidad.page("Acta técnica MISAV", body, theme), encoding="utf8")
     try:
-        document["pdf"] = pdf(folder / "acta.pdf", lines)
+        document["pdf"] = pdf(folder / "acta.pdf", lines, theme)
     except Exception:
         document["pdf"] = "error_opcional_usar_html"
     m.write(folder / "acta.json", document)

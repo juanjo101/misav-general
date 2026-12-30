@@ -191,16 +191,10 @@ def sections(data):
                                ("Verificación independiente, si aplica","________________________________________")]
 
 
-def render(data, folder):
+def render(data, folder, theme):
     misav.write(folder/"acta.json",data)
     md = ["# MISAV · Acta de revisión", "", NOTICE, ""]
-    html = ['<!doctype html><html lang="es"><meta charset="utf-8"><title>Acta MISAV</title>',
-            '<style>body{max-width:960px;margin:2rem auto;font:11pt/1.4 system-ui;color:#183343}'
-            'h1,h2{break-after:avoid;color:#145c63}dl{margin:0;padding:9px;display:grid;'
-            'grid-template-columns:30% 1fr;break-inside:avoid;border-top:1px solid #b5c7cb}'
-            'dt{font-weight:bold}dd{margin:0;overflow-wrap:anywhere}a{color:#145c63}'
-            '@media print{body{font-size:9pt;margin:0}}@page{margin:16mm}</style>',
-            '<h1>MISAV · Acta de revisión</h1><p>'+escape(NOTICE)+'</p>']
+    html = ['<h1>Acta de revisión</h1><p>'+escape(NOTICE)+'</p>']
     for title, entries in sections(data):
         html.append("<h2>"+escape(title)+"</h2>")
         md.append("## "+title+"\n")
@@ -212,7 +206,8 @@ def render(data, folder):
             path = "../../"+ref["archivo"]
             html.append(f'<a href="{path}">{ref["id"]}</a> ')
             md.append(f'[{ref["id"]}]({path}) ')
-    (folder/"acta.html").write_text("".join(html)+"</html>",encoding="utf8")
+    md.extend(["", "---", misav.identidad.PIE])
+    (folder/"acta.html").write_text(misav.identidad.page("Acta MISAV","".join(html),theme),encoding="utf8")
     (folder/"acta.md").write_text("\n".join(md),encoding="utf8")
     try:
         from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
@@ -231,23 +226,25 @@ def render(data, folder):
             if title=="Revisión y firma":
                 story.append(Spacer(1,24))
             story.append(Paragraph(escape(value),body))
-    def footer(canvas, doc):
-        canvas.setFont("Helvetica",8)
-        canvas.drawString(48,23,"MISAV | "+data["cambio"]+" | Uso interno | Sin firma")
-        canvas.drawRightString(doc.pagesize[0]-48,23,str(doc.page))
+    footer=misav.identidad.furniture(theme,"Uso interno · Sin firma")
     SimpleDocTemplate(str(folder/"acta.pdf"),title="Acta MISAV",leftMargin=48,rightMargin=48,
-                      topMargin=38,bottomMargin=44).build(story,onFirstPage=footer,onLaterPages=footer)
+                      topMargin=77,bottomMargin=54).build(story,onFirstPage=footer,onLaterPages=footer)
 
 
 def issue(d,data):
+    if data["version"] != misav.VERSION:
+        raise ValueError("Versión del expediente incompatible con el marco")
+    theme=misav.identidad.internal(d)
     root=v.ordinary(d,"informes")
     root.mkdir(exist_ok=True)
-    folder=v.ordinary(root,v.fingerprint(data)[:16])
+    # Una nueva identidad crea otra edición, sin reemplazar la anterior.
+    edition=v.fingerprint([data,repr(theme)])
+    folder=v.ordinary(root,edition[:16])
     if not folder.exists():
         with tempfile.TemporaryDirectory(dir=root) as temp:
             ready=Path(temp)/"documento"
             ready.mkdir()
-            render(data,ready)
+            render(data,ready,theme)
             misav.write(ready/"integridad.json",{f.name:ce.digest(f) for f in ready.iterdir()})
             ready.rename(folder)
     hashes=ce.local_json(folder,"integridad.json",dict)
@@ -261,7 +258,7 @@ def issue(d,data):
 
 def study(d,data,file=None,confirm=False):
     # Sólo recuentos. No se incluyen IDs, texto libre, nombres, rutas ni fechas.
-    summary={"practicas":dict(Counter(x["estado"] for x in data["practicas"])),
+    summary={"version_marco":misav.VERSION,"practicas":dict(Counter(x["estado"] for x in data["practicas"])),
              "casos":dict(Counter(x["resultado"] for x in data["trazabilidad"])),
              "tipo":"borrador_agregado_sin_envio"}
     scope={"cambio":data["cambio"],"revision":data["revision"],"resumen_sha256":v.fingerprint(summary),

@@ -320,6 +320,9 @@ def handle(f, args):
         raw, plan = document(args.plan)
         return {"estado": "para_revision", "propuesta": proposal(
             f, p, c, raw, plan, args.riesgo, args.modo, args.vence, args.limite_segundos, args.segundos_caso)}
+    if args.cmd in ("piloto-autorizar", "piloto-informe", "piloto-lote"):
+        # Rechazar una configuración inválida antes de registrar o ejecutar.
+        m.identidad.internal(v.ordinary(p, Path(".misav") / "expedientes" / c))
     if args.cmd == "piloto-autorizar":
         return authorize(f, p, c, args)
     d = m.dossier(p, c)

@@ -4,11 +4,11 @@ import argparse, hashlib, html, json, os, re, shutil, sys, tempfile
 from datetime import datetime, timezone
 from pathlib import Path
 if __package__:
-    from . import verificacion as v
+    from . import verificacion as v, identidad
 else:
-    import verificacion as v
+    import verificacion as v, identidad
 ROOT=Path(__file__).resolve().parents[1]
-VERSION="1.1 de trabajo"
+VERSION=identidad.VERSION_MARCO
 STAGES={f"E{i}" for i in range(1,9)}
 STATES={"cumple","no_cumple","no_ejecutado","bloqueado","no_aplica","informativo"}
 ID_RE=re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,79}\Z")
@@ -138,6 +138,9 @@ def report(project,change,doc,fmt,gate="expediente"):
         target=under(p/"actas/pendientes"/f"{doc}.{fmt}",p)
         if target.exists():raise ValueError("La revisión documental existe: no se sobrescribe")
         m,rows,status,c,lines=rows_for_report(p)
+        if m.get("version_marco")!=VERSION or c.get("version_marco")!=VERSION:
+            raise ValueError("Versión de marco incompatible. Conservar los documentos anteriores")
+        theme=identidad.internal(p)
         lines.insert(0,("Documento",doc));lines.insert(1,("Tipo",gate))
         # A1-A8 and G1-G5 are shown as user-entered declarations, not verified decisions.
         arts=c.get("artefactos") if isinstance(c.get("artefactos"),dict) else {}
@@ -159,13 +162,13 @@ def report(project,change,doc,fmt,gate="expediente"):
               ("Estado / integridad",f'{r["estado"]} | {status[r["id"]]}'),("Fecha / revisión / entorno",f'{r["fecha"]} | {r["revision"]} | {r["entorno"]}'),("Origen / ejecutor",f'{r["origen"]} | {r["ejecutor"]}'),("Requisito / comando declarado",f'{r.get("requisito") or "No indicado"} | {r.get("comando_declarado") or "No indicado"}'),("Duración / código de salida",f'{r.get("duracion_ms") if r.get("duracion_ms") is not None else "No indicado"} ms | {r.get("codigo_salida") if r.get("codigo_salida") is not None else "No indicado"}'),("Esperado",r["esperado"]),("Observado",r["observado"]),("Archivo / SHA-256",f'{r["archivo"] or "Sin archivo"} | {r["sha256"] or "No aplica"}')]))
         if fmt=="html":
             E=lambda x:html.escape(str(x),quote=True)
-            s=['<!doctype html><html lang="es"><meta charset="utf-8"><title>Acta MISAV</title><style>body{font:11pt Arial;color:#19333f;max-width:780px;margin:30px auto;line-height:1.4}h1{font-size:20pt;border-bottom:2px solid #79939c}h2{font-size:15pt}h3{font-size:12pt}dl{display:grid;grid-template-columns:32% 68%;border-bottom:1px solid #ddd}dt,dd{padding:4px;border-top:1px solid #ddd;overflow-wrap:anywhere;margin:0}dt{font-weight:bold}section{break-inside:avoid} .firma{height:80px;border-bottom:1px solid #222;margin:10px 0 5px}@page{size:letter;margin:18mm}@media print{body{margin:0;max-width:none}} </style><h1>MISAV — expediente para revisión</h1><dl>']
+            s=['<h1>Expediente para revisión</h1><dl>']
             s += [f"<dt>{E(a)}</dt><dd>{E(b)}</dd>" for a,b in lines];s.append("</dl><h2>Registro de evidencias</h2>")
             if not rows:s.append("<p>Sin evidencias registradas.</p>")
             for title,rr in record_lines:
                 s.append(f"<section><h3>{E(title)}</h3><dl>");s.extend(f"<dt>{E(a)}</dt><dd>{E(b)}</dd>" for a,b in rr);s.append("</dl></section>")
-            s.append('<section><h2>Decisión del responsable (completar)</h2><p>Aprobar / devolver / posponer / rechazar; alcance y condiciones:</p><p>__________________________________________________________</p><p>Nombre, cargo, fecha y firma:</p><div class="firma"></div><p>Verificador independiente cuando aplique:</p><div class="firma"></div><p>El presente documento no está firmado por el generador. Vincular la copia firmada con su versión original.</p></section></html>')
-            target.write_text(''.join(s),encoding="utf-8")
+            s.append('<section><h2>Decisión del responsable (completar)</h2><p>Aprobar / devolver / posponer / rechazar; alcance y condiciones:</p><p>__________________________________________________________</p><p>Nombre, cargo, fecha y firma:</p><div class="firma"></div><p>Verificador independiente cuando aplique:</p><div class="firma"></div><p>El presente documento no está firmado por el generador. Vincular la copia firmada con su versión original.</p></section>')
+            target.write_text(identidad.page('Acta MISAV',''.join(s),theme),encoding="utf-8")
         else:
             try:
                 from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle, KeepTogether
@@ -189,11 +192,10 @@ def report(project,change,doc,fmt,gate="expediente"):
             if not rows:story.append(para("Sin evidencias registradas."))
             for title,rr in record_lines:story.extend([para(title,b),table(rr),Spacer(1,8)])
             story.append(KeepTogether([para("Decisión del responsable (completar)",b),para("Aprobar / devolver / posponer / rechazar; alcance y condiciones:"),Spacer(1,18),para("__________________________________________________________"),para("Nombre, cargo, fecha y firma:"),Spacer(1,52),para("__________________________________________________________"),para("Verificador independiente cuando aplique:"),Spacer(1,52),para("__________________________________________________________"),para("Documento generado sin firma. Vincule la copia firmada con la versión original.")]))
-            def footer(canvas,docobj):
-                canvas.setFont("Helvetica",8);canvas.setFillColor(colors.HexColor("#58676a"));canvas.drawString(56,25,f"MISAV | {m['id']} | {doc} | BORRADOR");canvas.drawRightString(556,25,str(docobj.page))
-            SimpleDocTemplate(str(target),pagesize=letter,leftMargin=57,rightMargin=57,topMargin=45,bottomMargin=50,title=f"MISAV {doc}").build(story,onFirstPage=footer,onLaterPages=footer)
+            footer=identidad.furniture(theme,"Uso interno · Borrador sin firma")
+            SimpleDocTemplate(str(target),pagesize=letter,leftMargin=57,rightMargin=57,topMargin=77,bottomMargin=54,title=f"MISAV {doc}").build(story,onFirstPage=footer,onLaterPages=footer)
         docs=read(p/"documentos.json")
-        docs.append({"id":doc,"tipo":gate,"archivo":str(target.relative_to(p)).replace(os.sep,"/"),"sha256":digest(target),"fecha":now(),"manifest_sha256":digest(p/"evidencias.json"),"control_sha256":digest(p/"control-cambio.json"),"estado":"borrador"})
+        docs.append({"version_marco":VERSION,"id":doc,"tipo":gate,"archivo":str(target.relative_to(p)).replace(os.sep,"/"),"sha256":digest(target),"fecha":now(),"manifest_sha256":digest(p/"evidencias.json"),"control_sha256":digest(p/"control-cambio.json"),"estado":"borrador"})
         write(p/"documentos.json",docs)
         return target
 def archive(project,change,doc,archivo,mode,actor,verification,confirmed):
