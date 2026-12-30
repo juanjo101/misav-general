@@ -1,0 +1,121 @@
+{
+  "alcance": "Quitar espacios en los extremos sin cambiar texto ya normalizado",
+  "suite_base": "test_local.py, casos 1 y 5 sobre norm",
+  "pruebas": [
+    {
+      "id": "T-01",
+      "tipo": "funcional_normal",
+      "requisito": "RQ-01",
+      "critica": true,
+      "aplicabilidad": "aplica",
+      "precondicion": "local",
+      "comando": "python -B test_local.py 1",
+      "esperado": "norm(' x ') devuelve 'x'",
+      "alcance": "norm",
+      "origen": "existente",
+      "red_green": true,
+      "harness": [
+        "test_local.py"
+      ],
+      "fuentes": [
+        "app.py"
+      ],
+      "estrategia": "defecto"
+    },
+    {
+      "id": "T-02",
+      "tipo": "funcional_negativa",
+      "requisito": "RQ-01",
+      "critica": false,
+      "aplicabilidad": "no_aplica",
+      "justificacion": "El contrato interno solo recibe cadenas validadas por el llamador."
+    },
+    {
+      "id": "T-03",
+      "tipo": "frontera",
+      "requisito": "RQ-01",
+      "critica": false,
+      "aplicabilidad": "no_aplica",
+      "justificacion": "El cambio acotado de este ejemplo solo cubre cadenas no vacías con contenido. Las cadenas vacías se filtran antes."
+    },
+    {
+      "id": "T-04",
+      "tipo": "integracion",
+      "requisito": "RQ-01",
+      "critica": false,
+      "aplicabilidad": "no_aplica",
+      "justificacion": "El módulo no abre servicios ni usa otras capas."
+    },
+    {
+      "id": "T-05",
+      "tipo": "regresion",
+      "requisito": "RQ-01",
+      "critica": true,
+      "aplicabilidad": "aplica",
+      "precondicion": "local",
+      "comando": "python -B test_local.py 5",
+      "esperado": "norm('abc') devuelve 'abc'",
+      "alcance": "norm",
+      "origen": "existente",
+      "red_green": false,
+      "justificacion_red_green": "regresión existente",
+      "harness": [
+        "test_local.py"
+      ],
+      "fuentes": [
+        "app.py"
+      ],
+      "estrategia": "regresion"
+    },
+    {
+      "id": "T-06",
+      "tipo": "seguridad",
+      "requisito": "RQ-01",
+      "critica": false,
+      "aplicabilidad": "no_aplica",
+      "justificacion": "La función pura no maneja credenciales, permisos, red ni flujos de confianza."
+    },
+    {
+      "id": "T-07",
+      "tipo": "datos",
+      "requisito": "RQ-01",
+      "critica": false,
+      "aplicabilidad": "no_aplica",
+      "justificacion": "No hay persistencia ni cambios de esquema."
+    },
+    {
+      "id": "T-08",
+      "tipo": "rendimiento",
+      "requisito": "RQ-01",
+      "critica": false,
+      "aplicabilidad": "no_aplica",
+      "justificacion": "Se mantiene el procesamiento lineal de etiquetas breves sin objetivo temporal."
+    },
+    {
+      "id": "T-09",
+      "tipo": "recuperacion",
+      "requisito": "RQ-01",
+      "critica": false,
+      "aplicabilidad": "no_aplica",
+      "justificacion": "No se modifica estado persistente. La vuelta al commit anterior recupera el comportamiento."
+    }
+  ],
+  "requisitos": [
+    {
+      "id": "RQ-01",
+      "criterio": "norm elimina espacios de los extremos y conserva el texto interior"
+    }
+  ],
+  "modificar": [
+    "app.py"
+  ],
+  "inventario": {
+    "tipo": "existente",
+    "codigo_existente": [
+      "app.py"
+    ],
+    "arquitectura": "módulo puro",
+    "funcionalidades": "normalización",
+    "diagnostico": "no elimina espacios"
+  }
+}

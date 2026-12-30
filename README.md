@@ -16,7 +16,15 @@ Utiliza [los formularios de GitHub Issues](https://github.com/juanjo101/misav-ge
 
 Si vas a implementar MISAV General en un proyecto existente, comienza por la [guía de prueba técnica](piloto-tecnico/README.md), el [prompt para configurar el agente](piloto-tecnico/PROMPT_AGENTE.md), la [lista de verificación](piloto-tecnico/CHECKLIST_Y_CIERRE.md) y la ficha de cierre local. Clona o descarga una revisión identificable del repositorio y trabaja exclusivamente en una copia autorizada y aislada. La ficha HTML permite revisar y obtener PDF/JSON para remisión voluntaria por correo desde el dispositivo del participante; no realiza telemetría ni envíos automáticos. Esta prueba técnica no es el estudio científico, que permanece sin activar.
 
-## Empezar o continuar con un único mensaje
+## Elegir el flujo antes de empezar
+
+El **flujo tradicional** sigue siendo el predeterminado. Para un proyecto desde cero, obtenga aprobación humana de requisitos, arquitectura y diseño antes de implementar. Un repositorio vacío o un commit inicial de preparación no habilitan delegación. Esta opción piloto no cambia las decisiones del flujo de creación.
+
+Solo para adoptar, revisar o mejorar un **proyecto existente** R1/R2 con código versionado, copia aislada y rama de trabajo, puede elegir el [piloto técnico delegado](docs/PILOTO_DELEGADO.md). El agente inspecciona en lectura y presenta el diagnóstico, criterios, rutas, casos y plazos. Una decisión humana específica habilita el trabajo local acotado. G1–G5 son comprobaciones técnicas en este modo. Se mantiene la revisión humana para cualquier ampliación y para decisiones externas al piloto.
+
+> Usa el piloto técnico delegado para [NECESIDAD] en la copia aislada existente [PROYECTO] con [KIT] e ID [CAMBIO]. Sigue prompts/11-flujo-unico.md y docs/PILOTO_DELEGADO.md. Si ya existe, reanuda con piloto-estado. Si es nuevo, inspecciona sin ejecutar y preséntame la propuesta completa para una sola autorización local. Una vez registrada, conduce la implementación y los lotes hasta el acta o un bloqueo justificado. Conserva cada fallo. Sin producción, red, datos reales, instalaciones, publicación, firma ni investigación.
+
+## Empezar o continuar con un único mensaje en el flujo tradicional
 
 > Resuelve [NECESIDAD] en [PROYECTO LOCAL AISLADO] usando el kit [KIT] y el ID [CAMBIO]. Lee las reglas y prompts/11-flujo-unico.md. Si el expediente existe, usa siguiente sin reinicializar. Si es nuevo, diagnostica primero y crea solo el expediente autorizado. Prepara requisitos, matriz y preflight de lectura. Pídeme por separado G1 a G5 y espera cada decisión explícita. Tras registrar G2 con éxito, verifica primero la base aislada y registra cada resultado antes de modificar el código. Conserva incidentes, solicita revisión específica de cualquier vínculo o deriva y repite la matriz completa en la revisión final. Entrega el resumen local, bloqueos y siguiente acción. Sin datos reales, secretos, red, publicación ni despliegue.
 
@@ -34,7 +42,7 @@ Use `python tools/flujo.py practicas --proyecto proyecto --cambio CH-B` para gen
 3. Inicializar un proyecto con `python tools/misav.py init --proyecto /ruta/del/proyecto`.
 4. El inicializador crea .misav/ y, si no existe, AGENTS.md; si AGENTS.md o .misav/ ya existen no se sobreescriben. En un proyecto existente, revisar y adaptar AGENTS.md manualmente, conservar reglas y enlazar .misav/marco.json, instrucciones-agente.md y politica-evidencias.json. El agente debe consultar las fuentes vigentes antes de actuar.
 5. Ajustar la política de captura y las plantillas para el proyecto y riesgo. Establecer de forma técnica permisos, separación de entornos, protección de evidencias y publicación. .misav/ debe quedar fuera del contenido web público. Su .gitignore evita versionar expedientes y continuidad por defecto, pero no sustituye controles de acceso ni elimina registros que ya estén rastreados por Git.
-6. Para el registro manual con `misav.py`, crear un expediente por cambio, editar los A1–A8 y control-cambio.json y enlazar IDs EV. En el flujo coordinado use exclusivamente los comandos de `flujo.py` para actualizar los registros. Solo `ejecutar` inicia pruebas del proyecto. Ninguna herramienta concede autoridad, autentica ni firma.
+6. Para el registro manual con `misav.py`, crear un expediente por cambio, editar los A1–A8 y control-cambio.json y enlazar IDs EV. En el flujo coordinado use exclusivamente los comandos de `flujo.py` para actualizar los registros. Las pruebas del proyecto se lanzan con `ejecutar` en el tradicional y `piloto-lote` en el delegado. Ninguna herramienta concede autoridad, autentica ni firma.
 
 ## Ejemplo local completamente sintético
 Estos comandos no despliegan ni alteran bases de datos. Use una carpeta de demostración nueva. Ajuste rutas a su sistema. Los archivos de ejemplo son sintéticos; un expediente generado no es una certificación de ejecución.

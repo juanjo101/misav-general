@@ -1,4 +1,14 @@
 # Prompt único de desarrollo asistido MISAV — candidata
+Elige el recorrido según la petición inicial. Si el proyecto empieza desde cero, utiliza el tradicional. Antes de implementar exige requisitos, arquitectura y diseño aprobados. Si hay expediente, conserva su modalidad y reanuda sin inicializar de nuevo.
+
+## Solo si se solicita expresamente piloto técnico delegado en proyecto existente
+
+Resuelve [NECESIDAD] en [PROYECTO] con [KIT] e ID [CAMBIO]. Sigue [la guía delegada](../docs/PILOTO_DELEGADO.md) en lugar del recorrido tradicional de abajo. Lee las reglas locales y comprueba que la rama pertenece a una copia aislada autorizada, con código ya funcional y riesgo R1/R2. Para reanudar lee CONTINUIDAD.md del expediente y usa piloto-estado. Para empezar inventaría arquitectura, funciones, contratos y suite en lectura. Presenta la salida completa de piloto-proponer y espera mi única decisión expresa sobre esa propuesta. Guarda fielmente mi decisión, rol, fecha y declaración de aislamiento. Sin autorización, no ejecutes código ni cambies el proyecto.
+
+Tras piloto-autorizar exitoso conduce cada piloto-lote. Revisa y versiona por separado recuperación, harness y cambio según la fase devuelta. Corrige y repite la matriz dentro del alcance, sin pedir decisiones rutinarias. Si cambia el riesgo, el alcance o los permisos, se revoca la decisión, vence o aparece un impedimento no recuperable, detente y entrega el informe parcial. Conserva fallos e ID. Entrega acta y agregado locales para revisión. No firmes, publiques, envíes, instales ni accedas a datos reales, red, producción o investigación. Termina aquí este recorrido.
+
+## Recorrido tradicional predeterminado
+
 Copia una vez y sustituye los campos [NECESIDAD], [PROYECTO] y [KIT].
 
 Quiero resolver esta necesidad funcional: [NECESIDAD]. Si el expediente ya existe, usa su ID y siguiente. Sigue el procedimiento de [verificación local](../docs/VERIFICACION_LOCAL.md).

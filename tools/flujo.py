@@ -1,4 +1,4 @@
-"""Flujo local incremental MISAV. Solo ejecutar lanza casos aprobados. No autentica personas,
+"""Flujo local incremental MISAV. Ejecutar y piloto-lote lanzan casos autorizados. No autentica personas,
 no despliega, no envía datos. Las decisiones provienen de una aprobación humana externa."""
 import argparse, hashlib, html, json, os, re, subprocess, sys
 from contextlib import nullcontext
@@ -634,6 +634,14 @@ def execute(p,c,test_id,phase,confirm):
         v.check_history(p,start_rev,rev,allowed)
     result=v.run(p,rev,t)
     if snapshot(p)!=cur:raise ValueError("Deriva durante ejecución. Revisar incidente")
+    data=record_execution(p,c,d,s,plan,t,step,phase,rev,result)
+    save(d,s)
+    return {"estado":"registrado" if data["clase"]=="aprobado" else "no_avanzado",
+            "ev":s["eventos"][-1]["ev"],**data}
+
+
+def record_execution(p,c,d,s,plan,t,step,phase,rev,result):
+    test_id=t["id"]
     kind=result["clase"]
     data={**result,"fase":phase,"revision":rev,"cambio":c,"prueba_id":test_id,
           "comando":t["comando"],"criterio":criterion(plan,t),"requisito":t["requisito"],
@@ -647,8 +655,7 @@ def execute(p,c,test_id,phase,confirm):
            "prueba_id":test_id,"fase":phase,"clase":kind,"revision":rev,"ambiente":result["ambiente"],
            "harness":{name:result["objetos"][name] for name in t["harness"]}}
     s["eventos"].append(event)
-    save(d,s)
-    return {"estado":"registrado" if kind=="aprobado" else "no_avanzado","ev":row["id"],**data}
+    return data
 
 
 def provenance(p,d,s,origin,eid,test_id,revision):
@@ -749,7 +756,15 @@ def link(p,c,origin,eid,test_id,file=None,confirm=False):
             "fecha_original":info["fecha_original"]}
 
 def main():
-    a=argparse.ArgumentParser(description=__doc__)
+    if len(sys.argv)>1 and sys.argv[1].startswith("piloto-"):
+        if __package__:
+            from . import delegado
+        else:
+            import delegado
+        return delegado.main(sys.modules[__name__])
+    a=argparse.ArgumentParser(description=__doc__,epilog=(
+        "Tradicional por defecto. Solo para proyectos existentes R1/R2 en copia aislada, "
+        "consulte piloto-proponer --help. Para proyectos nuevos use el flujo tradicional."))
     sub=a.add_subparsers(dest="cmd",required=True)
     for name in ("diagnostico","iniciar","siguiente","registrar","prueba","decision","exportar","revisar-deriva","reconciliar-e6","registrar-desviacion-g2","preflight","ejecutar","revisar-red","vincular-red","practicas","revisar-estudio","preparar-estudio"):
         p=sub.add_parser(name);p.add_argument("--proyecto",type=Path,required=True)
