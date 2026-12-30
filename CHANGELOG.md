@@ -23,3 +23,9 @@
 - Marco inicial: 7 principios, 3 perfiles, 10 controles, 8 etapas, 5 decisiones.
 - Plantillas, prompts y rúbrica.
 - Comprobador documental inicial y ejemplos sintéticos; no verifica controles técnicos ni prueba conformidad.
+
+## Candidata de flujo fluido (rama de revisión; sin release)
+- Prompt único y orquestación incremental de desarrollo, pruebas, decisiones y cierre.
+- Bloqueo de secuencia, riesgo R3, deriva de repositorio/reglas, manifiesto alterado y pasos sin evidencia.
+- Exportación interna borrador y resumen técnico de campos mínimos en JSON/HTML/PDF opcional, sin transmisión.
+- Pruebas sintéticas y limitaciones expresas; no autenticación, sandbox ni eficacia empírica.
