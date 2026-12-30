@@ -57,13 +57,29 @@ class Observer:
     def __init__(self):
         self.results = []
         self.error = False
+        self.nodes = []
+        self.asserted = set()
+
+    def pytest_collection_finish(self, session):
+        self.nodes = [item.nodeid for item in session.items]
+
+    def pytest_runtest_call(self, item):
+        path = Path(item.path)
+        lines = {n.lineno for n in ast.walk(ast.parse(path.read_bytes())) if isinstance(n, ast.Assert)}
+        def trace(frame, event, arg):
+            if event == "line" and frame.f_lineno in lines and frame.f_code.co_filename == str(path):
+                self.asserted.add(item.nodeid)
+            return trace
+        sys.settrace(trace)
 
     def pytest_runtest_makereport(self, item, call):
         if call.when == "call":
-            outcome = "aprobado"
+            sys.settrace(None)
+            outcome = "aprobado" if item.nodeid in self.asserted else "no_ejecutado"
             if call.excinfo:
                 own = Path(str(call.excinfo.traceback[-1].path)) == item.path
-                outcome = "asercion_fallida" if own and call.excinfo.type is AssertionError else "otro"
+                outcome = ("asercion_fallida" if own and call.excinfo.type is AssertionError
+                           and item.nodeid in self.asserted else "otro")
             self.results.append((item.nodeid, outcome))
 
     def pytest_runtest_logreport(self, report):
@@ -71,11 +87,17 @@ class Observer:
             self.error = True
 
 
-def pytest_case(node):
+def pytest_case(node, probe):
     import pytest
     observer = Observer()
-    code = int(pytest.main(["-q", "-p", "no:cacheprovider", "--rootdir=.", "--confcutdir=.", node],
+    pytest.hookimpl(tryfirst=True)(Observer.pytest_runtest_call)
+    args = ["--collect-only"] if probe else []
+    code = int(pytest.main(["-q", "-p", "no:cacheprovider", "--rootdir=.", "--confcutdir=.", *args, node],
                            plugins=[observer]))
+    if probe:
+        valid = len(observer.nodes)==1 and (observer.nodes[0]==node or observer.nodes[0].startswith(node+"::"))
+        finish("preparado" if not code and valid else "configuracion" if not code else "otro",
+               code, pytest.__version__, len(observer.nodes))
     kind = "otro"
     if observer.error:
         kind = "infraestructura" if code else "no_ejecutado"
@@ -91,8 +113,20 @@ if __name__ == "__main__":
     channel=os.dup(sys.stdout.fileno())
     os.set_inheritable(channel,False)
     os.dup2(sys.stderr.fileno(),sys.stdout.fileno())
+    probe = os.environ.pop("MISAV_COMPROBAR", "") == "1"
+    root = os.environ.pop("MISAV_RAIZ", "")
+    if sys.argv[1] != "-B":
+        import pytest  # Solo la instalación externa del intérprete seleccionado.
     sys.path.insert(0, str(Path.cwd()))
+    if root:
+        sys.path.insert(0, str(Path.cwd()/root))
     if sys.argv[1] == "-B":
+        if probe:
+            path = Path(sys.argv[2])
+            source = ast.parse(path.read_bytes(), filename=str(path))
+            imports = [node for node in source.body if isinstance(node,(ast.Import,ast.ImportFrom))]
+            exec(compile(ast.Module(body=imports,type_ignores=[]), str(path), "exec"), {})
+            finish("preparado",0,observation=1)
         script(sys.argv[2:])
     else:
-        pytest_case(sys.argv[3])
+        pytest_case(sys.argv[3],probe)

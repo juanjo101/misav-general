@@ -127,7 +127,7 @@ def guard(p,d,s,allow_drift=False,historical=False):
         validate_links(p,d,s,rows,cur["head"])
     return cur
 CATEGORIES=("funcional_normal","funcional_negativa","frontera","integracion","regresion","seguridad","datos","rendimiento","recuperacion")
-def validate_plan(value, *, legacy=False):
+def validate_plan(value, *, legacy=False, stored=False):
     if not isinstance(value,dict) or not isinstance(value.get("alcance"),str) or not value["alcance"].strip() or not isinstance(value.get("suite_base"),str) or not value["suite_base"].strip():
         raise ValueError("Plan requiere alcance del cambio e inventario/suite base")
     req=value.get("requisitos");tests=value.get("pruebas")
@@ -147,6 +147,12 @@ def validate_plan(value, *, legacy=False):
             if t.get("origen") not in ("existente","nueva") or type(t.get("red_green")) is not bool or (not t["red_green"] and not ce.filled(t.get("justificacion_red_green"))):
                 raise ValueError("Prueba necesita origen y criterio red-green o justificación")
             v.validate_case(t)
+            if not stored and not legacy and "estrategia" in t:
+                if __package__:
+                    from . import incremental
+                else:
+                    import incremental
+                incremental.case_policy(t,criterion(value,t))
             covered.add(t["requisito"])
         else:raise ValueError("Aplicabilidad inválida")
     if cats!=set(CATEGORIES):raise ValueError("Plan debe examinar las nueve categorías, con exclusiones justificadas")
@@ -159,7 +165,7 @@ def validate_plan(value, *, legacy=False):
 def load_plan(d,s):
     path=d/"plan-verificacion.json"
     if not path.is_file() or path.is_symlink() or ce.digest(path)!=s.get("plan_sha256"):raise ValueError("Plan de verificación ausente o alterado")
-    return validate_plan(ce.local_json(d,path.name,dict),legacy=s.get("esquema")!=2)
+    return validate_plan(ce.local_json(d,path.name,dict),legacy=s.get("esquema")!=2,stored=True)
 
 def structured_green(d,s,plan,t,event,row,revision):
     if (s.get("esquema")!=2 or "estrategia" not in t or event.get("fase")!="final"
@@ -175,7 +181,8 @@ def structured_green(d,s,plan,t,event,row,revision):
               "comando":t["comando"],"caso_sha256":v.fingerprint(t),"plan_sha256":s["plan_sha256"],
               "ambiente":event["ambiente"]}
     objects=data.get("objetos",{})
-    return (all(data.get(k)==val for k,val in expected.items()) and bool(event["ambiente"])
+    return (not data.get("preflight") and data.get("cantidad_observada",1)==1
+            and all(data.get(k)==val for k,val in expected.items()) and bool(event["ambiente"])
             and set(objects)==set(t["harness"]+t["fuentes"]) and all(objects.values())
             and event["harness"]=={name:objects[name] for name in t["harness"]})
 def plan_status(d,s,revision):
@@ -206,6 +213,7 @@ def plan_status(d,s,revision):
     return result
 def require_coverage(d,s,revision):
     if s.get("esquema")!=2:raise ValueError("Expediente legado no verificable. Abrir continuación con nuevo G1/G2")
+    validate_plan(load_plan(d,s))
     if baseline_pending(d,s,s["snapshot"]):raise ValueError("Falta baseline reproducible o recuperación")
     incomplete=[t["id"] for t in plan_status(d,s,revision) if t["estado"] not in ("cumple","no_aplica") or (t["red_green_requerido"] and not t["red_green_verificado"])]
     if incomplete:raise ValueError("Verificación incompleta/fallida para la revisión actual: "+", ".join(incomplete))
@@ -653,14 +661,17 @@ def record_execution(p,c,d,s,plan,t,step,phase,rev,result):
     data={**result,"fase":phase,"revision":rev,"cambio":c,"prueba_id":test_id,
           "comando":t["comando"],"criterio":criterion(plan,t),"requisito":t["requisito"],
           "caso_sha256":v.fingerprint(t),"plan_sha256":s["plan_sha256"]}
-    row=generated(p,c,d,data,stage=step,kind="resultado-prueba",
+    preparation=result.get("preflight",False)
+    row=generated(p,c,d,data,stage=step,kind="incidente-preflight" if preparation else "resultado-prueba",
                   state="cumple" if kind=="aprobado" else "no_cumple",revision=rev,
                   origin="ejecución local, aislamiento declarado, fase "+phase,actor="coordinador local",
                   expected=t["esperado"],observed=test_id+": "+kind,requirement=t["requisito"],
                   command=t["comando"],duration_ms=result["duracion_ms"],exit_code=result["codigo_salida"])
-    event={"paso":step,"resultado":"prueba_ejecutada","ev":row["id"],"fecha":row["fecha"],
+    event={"paso":step,"resultado":"prueba_no_ejecutada" if preparation else "prueba_ejecutada","ev":row["id"],"fecha":row["fecha"],
            "prueba_id":test_id,"fase":phase,"clase":kind,"revision":rev,"ambiente":result["ambiente"],
            "harness":{name:result["objetos"][name] for name in t["harness"]}}
+    event.update(preflight=preparation,stderr_saneado=result.get("stderr_saneado",""),
+                 cantidad_observada=result.get("cantidad_observada"))
     s["eventos"].append(event)
     return data
 
@@ -704,6 +715,16 @@ def provenance(p,d,s,origin,eid,test_id,revision):
               "comando":case["comando"],"criterio":criterion(plan,case),"requisito":case["requisito"],
               "objetos":objects,"caso_sha256":v.fingerprint(case),"plan_sha256":old["plan_sha256"],
               "ambiente":event["ambiente"],"fase":event["fase"]}
+    # Dos formatos exactos. Un RED del adaptador nuevo debe tener la observación
+    # y la huella completas, sin aceptar una preparación como ejecución.
+    if "preflight" in event or len(event["ambiente"])==6:
+        runtime=v.runtime(p)
+        if (event.get("preflight") is not False or event.get("cantidad_observada")!=1
+                or len(event["ambiente"])!=6
+                or event["ambiente"][4:]!=[runtime["supervisor_sha256"],v.fingerprint([runtime,None])]):
+            raise ValueError("Entorno u observación del RED no comparable")
+        expected.update(preflight=False, cantidad_observada=1, runtime=runtime,
+                        raiz_importacion=None, stderr_saneado=event["stderr_saneado"])
     if data!=expected or not all(objects.values()) or sha==revision:
         raise ValueError("Evidencia o revisión no comparable")
     git(p,"merge-base","--is-ancestor",sha,revision)
@@ -773,7 +794,7 @@ def main():
         return delegado.main(sys.modules[__name__])
     a=argparse.ArgumentParser(description=__doc__,epilog=(
         "Tradicional por defecto. Solo para proyectos existentes R1/R2 en copia aislada, "
-        "consulte piloto-proponer --help. Para proyectos nuevos use el flujo tradicional. Perfiles opcionales en perfil-prever --help."))
+        "consulte piloto-diagnostico --help y piloto-proponer --help. Para proyectos nuevos use el flujo tradicional. Perfiles opcionales en perfil-prever --help."))
     sub=a.add_subparsers(dest="cmd",required=True)
     for name in ("diagnostico","iniciar","siguiente","registrar","prueba","decision","exportar","revisar-deriva","reconciliar-e6","registrar-desviacion-g2","preflight","ejecutar","revisar-red","vincular-red","practicas","revisar-estudio","preparar-estudio"):
         p=sub.add_parser(name);p.add_argument("--proyecto",type=Path,required=True)

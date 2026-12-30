@@ -88,7 +88,7 @@ def validate_case(t):
         raise ValueError("El comando no corresponde al harness")
 
 
-def inspect_git(p, *args, optional=False, line_endings=False):
+def inspect_git(p, *args, optional=False, line_endings=False, data=None):
     # No heredar GIT_DIR, índice, configuración inyectada, pagers ni helpers.
     env = {k: os.environ[k] for k in ("PATH", "SYSTEMROOT", "WINDIR", "TEMP", "TMP", "TMPDIR")
            if k in os.environ}
@@ -109,7 +109,7 @@ def inspect_git(p, *args, optional=False, line_endings=False):
         for key,value in re.findall(rb"^(core\.(?:autocrlf|eol)) (true|false|input|native|lf|crlf)$",
                                     endings.stdout.lower(),re.M):
             cmd.extend(["-c",key.decode()+"="+value.decode()])
-    proc = subprocess.run([*cmd,*args], env=env, stdin=subprocess.DEVNULL,
+    proc = subprocess.run([*cmd,*args], env=env, input=data, stdin=subprocess.DEVNULL if data is None else None,
                           stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
     if proc.returncode and not (optional and proc.returncode == 1):
         raise ValueError("Inspección Git bloqueada: "+args[0])
@@ -248,7 +248,69 @@ def observed_result(channel, code, text, root, command):
         return ("no_ejecutado" if problem=="otro" else problem),""
 
 
-def run(p, rev, t, timeout=60):
+def runtime(project):
+    """El ejecutable es el que inició la CLI, nunca una ruta aportada por el plan."""
+    executable = Path(sys.executable).absolute()
+    prefix = Path(sys.prefix).resolve()
+    root = Path(project).resolve()
+    if any(path.is_relative_to(root) for path in (prefix, executable, executable.resolve())):
+        raise ValueError("Inicie el kit desde un Python de confianza externo al proyecto")
+    with executable.open("rb") as stream:
+        binary = hashlib.sha256()
+        for block in iter(lambda:stream.read(1024*1024), b""):
+            binary.update(block)
+    return {"implementacion":sys.implementation.name, "version":sys.version.split()[0],
+            "plataforma":sys.platform,"venv":sys.prefix != sys.base_prefix,
+            "ejecutable_sha256":binary.hexdigest(),
+            "ubicacion_sha256":fingerprint([str(executable),str(executable.resolve()),str(prefix)]),
+            "supervisor_sha256":hashlib.sha256(Path(__file__).with_name("caso.py").read_bytes()).hexdigest()}
+
+
+def diagnostic(text, kind, t):
+    # Solo categorías fijas y nombres que ya aparecían en las rutas autorizadas.
+    if kind in ("aprobado","preparado"):
+        return ""
+    match = re.search(r"No module named ['\"]([a-zA-Z_]\w*)",text)
+    names = {Path(n).stem for n in t["harness"] + t["fuentes"]}
+    names.update(part for n in t["fuentes"] for part in Path(n).parts[:-1])
+    if match and match[1] in names | {"pytest"}:
+        return "ModuleNotFoundError · " + match[1] + " · comprobar entorno externo y raíz de importación"
+    return {"importacion":"ImportError · revisar dependencias, paquetes, fuentes y fixtures autorizados",
+            "coleccion":"Colección fallida · revisar nodo, conftest y dependencias",
+            "configuracion":"Configuración incompatible · revisar sintaxis y que se seleccione un único caso",
+            "no_ejecutado":"Sin aserción verificable · revisar selector, omisiones y terminación",
+            "asercion_fallida":"AssertionError en el caso · contrastar con el criterio",
+            "timeout":"Tiempo de caso agotado · revisar presupuesto y dependencias",
+            "infraestructura":"Fallo de infraestructura · revisar archivos de Git y entorno"}.get(
+            kind,"Fallo no clasificado · revisión local necesaria")
+
+
+def preparation(channel, code, text):
+    try:
+        state, reported, engine, count = json.loads(channel)
+        if (not isinstance(engine,str) or not re.fullmatch(r"[\w.+-]+",engine)
+                or reported != code or type(count) is not int):
+            raise ValueError
+        if code == 0 and state == "preparado" and count == 1:
+            return "preparado",engine,count
+        if code == 0:
+            return "configuracion",engine,count
+    except (ValueError,TypeError):
+        pass
+    problem = failure(code,text)
+    return ("infraestructura" if problem=="otro" else problem),"",0
+
+
+def run(p, rev, t, timeout=60, *, probe=False, alternate=None, expected_runtime=None):
+    validate_case({"estrategia":"control","red_green":False,**t})
+    identity = runtime(p)
+    if expected_runtime is not None and identity != expected_runtime:
+        raise ValueError("Cambió el intérprete o el adaptador autorizado")
+    if alternate is not None:
+        safe_name(alternate+"/modulo.py")
+        if alternate!=t.get("raiz_alternativa") or not any(
+                x.startswith(alternate+"/") and x.endswith(".py") for x in t["fuentes"]):
+            raise ValueError("Raíz alternativa no autorizada")
     entries = tree(p, rev, t["harness"] + t["fuentes"])
     for name in entries:
         ordinary(p, name)
@@ -264,25 +326,35 @@ def run(p, rev, t, timeout=60):
         env = {k: os.environ[k] for k in ("SYSTEMROOT", "WINDIR") if k in os.environ}
         env.update(HOME=tmp, USERPROFILE=tmp, TMP=tmp, TEMP=tmp, TMPDIR=tmp,
                    PYTEST_DISABLE_PLUGIN_AUTOLOAD="1")
+        if alternate:
+            env["MISAV_RAIZ"] = alternate
+        if probe:
+            env["MISAV_COMPROBAR"] = "1"
         argv = [sys.executable, "-I", "-X", "utf8", "-B", str(Path(__file__).with_name("caso.py").resolve()),
                 *t["comando"].split()[1:]]
         then = time.monotonic_ns()
-        code, detail, engine = None, "infraestructura", ""
+        code, detail, engine, text, count = None, "infraestructura", "", "", 0
         try:
             proc = subprocess.run(argv, cwd=root, env=env, capture_output=True,
                                   stdin=subprocess.DEVNULL, timeout=timeout)
             code = proc.returncode
             # La salida sin filtrar nunca se persiste.
-            detail, engine = observed_result(proc.stdout,code,proc.stderr.decode(errors="replace"),
-                                             root,t["comando"])
+            text = proc.stderr.decode(errors="replace")
+            if probe:
+                detail,engine,count = preparation(proc.stdout,code,text)
+            else:
+                detail,engine = observed_result(proc.stdout,code,text,root,t["comando"])
+                count = int(detail in ("aprobado","asercion_fallida"))
         except subprocess.TimeoutExpired:
             detail = "timeout"
         except OSError:
             pass
         duration = (time.monotonic_ns() - then) // 1_000_000
-    if not all(entries.values()) and detail in ("asercion_fallida", "aprobado"):
+    if not all(entries.values()) and detail in ("asercion_fallida", "aprobado","preparado"):
         detail = "infraestructura"
     return {"clase": detail, "codigo_salida": code, "duracion_ms": duration,
             "salida_saneada": detail, "objetos": entries,
+            "stderr_saneado":diagnostic(text,detail,t), "cantidad_observada":count,
+            "preflight":probe,"raiz_importacion":alternate, "runtime":identity,
             "ambiente": [sys.implementation.name, sys.version.split()[0], sys.platform, engine,
-                         hashlib.sha256(Path(__file__).with_name("caso.py").read_bytes()).hexdigest()]}
+                         identity["supervisor_sha256"],fingerprint([identity,alternate])]}

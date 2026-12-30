@@ -8,6 +8,8 @@ Si está creando un producto, siga el [flujo tradicional](../prompts/11-flujo-un
 
 ## Antes de autorizar
 
+Empiece con [diagnóstico y continuidad incremental](INCREMENTAL.md). Use una instalación externa de confianza. En modo real se necesita contexto normativo completo y su justificación. El comando piloto-diagnostico permite revisar el borrador antes de presentarlo.
+
 Use Git y Python 3.10–3.14 de la copia de confianza del kit. En los ejemplos, sustituya `copia`, `CH-EX`, los plazos y los nombres de archivo. Mantenga el plan y la decisión en dos JSON UTF-8 saneados fuera del proyecto. Trabaje con un solo escritor. Use una rama específica de una copia sin datos reales. La revisión inicial requiere permiso para inspeccionar y excluye importar la aplicación, instalar, ejecutar código o tocar el árbol.
 
 1. Lea AGENTS.md y las reglas presentes. Identifique funcionalidad afectada, decisiones de diseño, riesgos, contratos, arquitectura, suite y brechas. Compruebe que la configuración y los objetos autorizados no incluyen secretos ni datos reales. Revise también lo que los casos y sus dependencias podrían ejecutar.
@@ -54,6 +56,8 @@ python tools/flujo.py piloto-autorizar --proyecto copia --cambio CH-EX --plan pl
 Este paso recalcula la propuesta y guarda la decisión original y el plan byte por byte. Si falta la carpeta .misav instala solo esa estructura local. G1 constata el alcance y G2 registra la habilitación técnica. Espere el retorno exitoso antes del lote. Ninguno de estos pasos modifica el código funcional. En ensayos exclusivamente sintéticos, use desde el inicio `--modo simulado`, decisión `simulacion` y `--simulacion` en lugar de confirmar una decisión humana. La CLI registra declaraciones y huellas locales, sin autenticar personas. Una copia de la decisión conservada aparte permite contrastar la huella.
 
 ## Ejecución y continuidad
+
+Cada lote comprueba primero la preparación del caso en la revisión de esa fase. Una incidencia en preparación deja el caso sin iniciar. La única segunda raíz automática es la que figure en el plan. Consulte el último diagnóstico con piloto-estado y el detalle en acta.json. La salida de cada informe incluye la carpeta exacta y los archivos disponibles.
 
 ```text
 python tools/flujo.py piloto-estado --proyecto copia --cambio CH-EX

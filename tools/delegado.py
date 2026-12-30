@@ -9,15 +9,16 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 if __package__:
-    from . import misav as m, verificacion as v, check_expediente as ce, acta_delegada
+    from . import misav as m, verificacion as v, check_expediente as ce, acta_delegada, incremental
 else:
     import misav as m
     import verificacion as v
     import check_expediente as ce
     import acta_delegada
+    import incremental
 
 OBSERVED = {"aprobado", "asercion_fallida"}
-ACTIONS = ["diagnostico", "baseline", "recuperacion", "harness_revisado", "cambio_local",
+ACTIONS = ["diagnostico", "preflight_ejecutable", "reintento_raiz_declarada", "baseline", "recuperacion", "harness_revisado", "cambio_local",
            "commit_local", "matriz_final", "reconciliar_e6", "actas_locales"]
 FORBIDDEN = ["red", "produccion", "datos_reales", "BD_real", "dependencias_nuevas", "push",
              "publicacion", "despliegue", "firma", "investigacion", "F0-F7", "envio"]
@@ -101,9 +102,20 @@ def proposal(f, p, c, raw, plan, risk, mode, expiry, budget, limit):
             or base["rama"].lower() in {"refs/heads/main", "refs/heads/master"}):
         raise ValueError("Use copia aislada limpia con rama local de trabajo")
     scope = inventory(p, f.validate_plan(plan), base["head"])
+    diagnosis = incremental.diagnose(f,p,plan,base)
+    history = diagnosis["adopcion"]
+    if history.get("requiere_enlace") and not plan.get("continuacion"):
+        raise ValueError("Indique continuacion con origen, motivo y pruebas de impacto para el nuevo alcance")
+    if any(case["fuera_de_git"] for case in diagnosis["analisis"]):
+        raise ValueError("Fuentes fuera de Git. Consulte piloto-diagnostico y acuerde una base reproducible")
     profile = m.perfiles.resolve(plan.get("contexto_normativo"), risk)
+    if "justificacion_contexto" in plan and not ce.filled(plan["justificacion_contexto"]):
+        raise ValueError("Indique el fundamento de la clasificación en texto")
+    ctx = profile["contexto"]
+    diagnosis["perfil_pendiente"] = (not ctx["jurisdicciones"] or not plan.get("justificacion_contexto")
+                                     or any(ctx[k]=="desconocido" for k in m.perfiles.FIELDS))
     return {"perfil_normativo": profile, "perfil_sha256": m.perfiles.digest(profile),
-            "modalidad": "delegado-existente-v1", "cambio": c, "modo": mode, "riesgo": risk,
+            "preflight_estatico": diagnosis, "modalidad": "delegado-existente-v2", "cambio": c, "modo": mode, "riesgo": risk,
             "base": base, "ambiente": "local aislado declarado, datos sintéticos",
             "interprete": [sys.implementation.name, sys.version.split()[0], sys.platform],
             "extras_detectados": {pkg: importlib.util.find_spec(pkg) is not None
@@ -145,6 +157,8 @@ def authorize(f, p, c, opts):
                         a["limite_segundos"], a["segundos_caso"])
     if v.fingerprint(expected) != v.fingerprint(a):
         raise ValueError("Propuesta, plan, revisión o alcance diferentes. Revisar de nuevo")
+    if not simulated and expected["preflight_estatico"]["perfil_pendiente"]:
+        raise ValueError("Justificar jurisdicciones, sector, uso, incidencia, impacto y datos antes de autorizar")
     date = instant(decision["fecha"])
     end = min(instant(a["vence"]), date + timedelta(seconds=a["limite_segundos"]))
     if not date <= now() < end:
@@ -165,9 +179,10 @@ def authorize(f, p, c, opts):
         raise ValueError("Deriva antes de G2. Conservar expediente y revisar")
     s = dict(esquema=2, cambio=c, modo=a["modo"], riesgo=a["riesgo"], baseline=cur,
              snapshot=cur, plan_sha256=a["plan_sha256"], autorizacion_sha256=m.digest(d/"autorizacion.json"),
-             hasta=end.isoformat(), eventos=[], incidencias=[], controles={}, fase="baseline",
+             hasta=end.isoformat(), eventos=[], diagnosticos=[], incidencias=[], controles={}, fase="baseline",
              accion="Ejecutar piloto-lote sobre la base intacta")
     active(d, s)
+    verify_scope(f, p, a)
     technical(s, "G1", "G2")
     persist(d, s)
     return acta_delegada.emit(f, d, s)
@@ -204,9 +219,20 @@ def checked(f, d, c):
     return s, a
 
 
+def verify_scope(f,p,a):
+    before = a.get("preflight_estatico")
+    if not before or before["entorno"] != v.runtime(p):
+        raise ValueError("Entorno sin huella comparable. Usar el intérprete autorizado o abrir otro expediente")
+    prior = before["adopcion"].get("origen")
+    if prior and prior != incremental.origin(f,p,prior["id"]):
+        raise ValueError("Cambió el expediente anterior. Preservar ambos y revisar la procedencia")
+
+
 def inspect(f, p, d, s, a):
     if s["fase"] != "cerrado":
         active(d, s)
+    if a.get("preflight_estatico"):
+        verify_scope(f,p,a)
     cur = f.snapshot(p)
     if any(cur[k] != val for k, val in s["baseline"].items() if k != "head"):
         raise ValueError("Deriva de rama, copia, reglas o árbol sucio")
@@ -240,8 +266,23 @@ def run_cases(f, p, d, s, a, tests):
             continue
         if inspect(f, p, d, s, a) != s["snapshot"]:
             raise ValueError("Deriva durante el lote")
-        timeout = min(a["segundos_caso"], active(d, s))
-        result = v.run(p, rev, t, timeout=timeout)
+        runtime = a["preflight_estatico"]["entorno"]
+        for root in (None, t.get("raiz_alternativa")):
+            timeout = min(a["segundos_caso"], active(d,s))
+            result = v.run(p, rev, t, timeout=timeout, probe=True, alternate=root, expected_runtime=runtime)
+            checked(f,d,s["cambio"])
+            s["diagnosticos"].append({**result, "fase":phase, "revision":rev, "prueba_id":t["id"],
+                                      "fecha":m.now(), "comando":t["comando"],
+                                      "operacion":"coleccion" if t["comando"].startswith("python -m") else "importacion"})
+            persist(d,s)
+            if inspect(f,p,d,s,a) != s["snapshot"]:
+                raise ValueError("Deriva durante el diagnóstico. Conservar el incidente")
+            if result["clase"] == "preparado":
+                timeout = min(a["segundos_caso"], active(d,s))
+                result = v.run(p, rev, t, timeout=timeout, alternate=root, expected_runtime=runtime)
+                break
+            if root or not t.get("raiz_alternativa") or result["clase"] != "importacion":
+                break
         checked(f, d, s["cambio"])
         step = "E6" if phase == "final" else "E5"
         f.record_execution(p, s["cambio"], d, s, a["plan"], t, step, phase, rev, result)
@@ -258,6 +299,8 @@ def checkpoint(d, s, phase, action):
 
 
 def batch(f, p, d, s, a, cur, reviewed):
+    if not a.get("preflight_estatico"):
+        raise ValueError("Decisión anterior sin preflight autorizado. Abrir un cambio enlazado")
     tests = applicable(a["plan"])
     existing = [t for t in tests if t["origen"] == "existente"]
     new = [t for t in tests if t["origen"] == "nueva"]
@@ -283,7 +326,8 @@ def batch(f, p, d, s, a, cur, reviewed):
         incidents = [t for t in existing if outcomes[t["id"]] not in OBSERVED]
         if incidents:
             if any(not t.get("recuperar") for t in incidents):
-                raise ValueError("Incidente sin recuperación autorizada. Revisar alcance y dependencias")
+                raise ValueError("Incidente sin recuperación autorizada. Consultar diagnóstico y stderr saneado. "
+                                 "Revisar entorno, fuentes y selector. Crear plan enlazado si cambia el alcance")
             s["afectados"] = [t["id"] for t in incidents]
             s["recuperar"] = sorted({n for t in incidents for n in t["recuperar"]})
             return checkpoint(d, s, "espera_recuperacion", "Commit separado de recuperación y piloto-lote")
@@ -309,6 +353,16 @@ def batch(f, p, d, s, a, cur, reviewed):
     if any(x != "aprobado" for x in outcomes.values()):
         raise ValueError("G3 pendiente. Corregir dentro del alcance y repetir matriz sobre otro commit")
     checked(f, d, s["cambio"])
+    for t in tests:
+        final = next(e for e in reversed(s["eventos"]) if e.get("prueba_id")==t["id"]
+                     and e["revision"]==rev and e["fase"]=="final")
+        evidence = ce.local_json(d, "evidencias/"+final["ev"]+".json",dict)
+        if (evidence.get("preflight") is not False or evidence.get("cantidad_observada")!=1
+                or evidence["runtime"] != a["preflight_estatico"]["entorno"]
+                or not any(x["clase"]=="preparado" and x["fase"]=="final" and x["revision"]==rev
+                           and x["prueba_id"]==t["id"] and x["ambiente"]==final["ambiente"]
+                           and x["objetos"]==evidence["objetos"] for x in s["diagnosticos"])):
+            raise ValueError("G3 sin preparación y ejecución verificables para "+t["id"])
     f.require_coverage(d, s, rev)
     if inspect(f, p, d, s, a) != cur:
         raise ValueError("Deriva antes del cierre")
@@ -321,7 +375,11 @@ ERRORS = (OSError, ValueError, KeyError, TypeError, AttributeError, OverflowErro
 
 
 def handle(f, args):
-    p, c = args.proyecto.resolve(), m.ident(args.cambio)
+    p = args.proyecto.resolve()
+    if args.cmd == "piloto-diagnostico":
+        plan = document(args.plan)[1] if args.plan else None
+        return {"estado":"solo_lectura",**incremental.diagnose(f,p,plan)}
+    c = m.ident(args.cambio)
     if args.cmd == "piloto-proponer":
         raw, plan = document(args.plan)
         return {"estado": "para_revision", "propuesta": proposal(
@@ -342,6 +400,7 @@ def handle(f, args):
         s, a = checked(f, d, c)
         cur = inspect(f, p, d, s, a)
         return dict(estado=s["fase"], accion=s["accion"], controles=s["controles"],
+                    incidencias=s["incidencias"], ultimo_diagnostico=(s.get("diagnosticos") or [None])[-1],
                     rutas=a["rutas"], revision=cur["head"], recuperar=s.get("recuperar", []))
     with m.lock(v.ordinary(d, "artefactos")):
         try:
@@ -359,7 +418,7 @@ def handle(f, args):
             except ERRORS:
                 return acta_delegada.emit(f, d, None, "Integridad no verificable. Preservar y revisar")
             s["incidencias"].append({"fecha": m.now(), "motivo": reason})
-            if s["fase"] == "final":
+            if s["fase"] in ("baseline","recuperacion","harness","final"):
                 s["accion"] = reason
             persist(d, s)
             return acta_delegada.emit(f, d, s, reason)
@@ -369,9 +428,12 @@ def handle(f, args):
 def main(f):
     ap = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     commands = ap.add_subparsers(dest="cmd", required=True)
-    for name in ("proponer", "autorizar", "lote", "estado", "informe", "revocar"):
+    for name in ("diagnostico", "proponer", "autorizar", "lote", "estado", "informe", "revocar"):
         parser = commands.add_parser("piloto-" + name, description=__doc__, allow_abbrev=False)
         parser.add_argument("--proyecto", type=Path, required=True)
+        if name=="diagnostico":
+            parser.add_argument("--plan",type=Path)
+            continue
         parser.add_argument("--cambio", required=True)
         if name == "lote":
             parser.add_argument("--harness-revisado", help="SHA completo del commit revisado por el agente")

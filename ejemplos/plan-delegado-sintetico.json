@@ -1,4 +1,13 @@
 {
+  "contexto_normativo": {
+    "jurisdicciones": ["DO"],
+    "sector": "personal",
+    "uso_ia": "coding-only",
+    "impacto_ia": "no_alto",
+    "datos": "sinteticos",
+    "incidencia_publica": "no"
+  },
+  "justificacion_contexto": "Ejercicio personal sintético en DO. La IA solo ayuda a programar una función de texto. Sin servicio público, datos reales ni decisiones sobre personas.",
   "alcance": "Quitar espacios en los extremos sin cambiar texto ya normalizado",
   "suite_base": "test_local.py, casos 1 y 5 sobre norm",
   "pruebas": [
