@@ -16,13 +16,21 @@ Utiliza [los formularios de GitHub Issues](https://github.com/juanjo101/misav-ge
 
 Si vas a implementar MISAV General en un proyecto existente, comienza por la [guía de prueba técnica](piloto-tecnico/README.md), el [prompt para configurar el agente](piloto-tecnico/PROMPT_AGENTE.md), la [lista de verificación](piloto-tecnico/CHECKLIST_Y_CIERRE.md) y la ficha de cierre local. Clona o descarga una revisión identificable del repositorio y trabaja exclusivamente en una copia autorizada y aislada. La ficha HTML permite revisar y obtener PDF/JSON para remisión voluntaria por correo desde el dispositivo del participante; no realiza telemetría ni envíos automáticos. Esta prueba técnica no es el estudio científico, que permanece sin activar.
 
+## Empezar o continuar con un único mensaje
+
+> Resuelve [NECESIDAD] en [PROYECTO LOCAL AISLADO] usando el kit [KIT] y el ID [CAMBIO]. Lee las reglas y prompts/11-flujo-unico.md. Si el expediente existe, usa siguiente sin reinicializar. Si es nuevo, diagnostica primero y crea solo el expediente autorizado. Prepara requisitos, matriz y preflight de lectura. Pídeme por separado G1 a G5 y espera cada decisión explícita. Tras registrar G2 con éxito, verifica primero la base aislada y registra cada resultado antes de modificar el código. Conserva incidentes, solicita revisión específica de cualquier vínculo o deriva y repite la matriz completa en la revisión final. Entrega el resumen local, bloqueos y siguiente acción. Sin datos reales, secretos, red, publicación ni despliegue.
+
+El [procedimiento de verificación](docs/VERIFICACION_LOCAL.md) incluye los campos de plan, los comandos y los ejemplos de decisión. Para retomar basta con indicar la ruta y el ID. El historial está en el expediente. R3 queda fuera de la automatización.
+
+Plataformas objetivo del kit y del coordinador CLI: Windows nativo, Linux (incluido WSL) y macOS con Git en PATH y CPython 3.10–3.14. Use el intérprete de su entorno en lugar de `python` si se llama de otro modo. Para WSL use Git, Python y una copia local dentro de la misma distribución. No comparta el directorio activo entre sistemas. La [matriz de CI](.github/workflows/validacion.yml) ejecuta pruebas con y sin extras en los tres sistemas hospedados. WSL necesita una comprobación separada. Definir la matriz no acredita sus resultados.
+
 ## Comenzar
 1. Leer [el documento independiente MISAV 1.1](docs/MISAV_Marco_de_Referencia_v1_1.pdf).
 2. Descomprimir este kit en una ubicación autorizada. Python 3.10 o superior. HTML y registro funcionan con la biblioteca estándar; PDF requiere opcionalmente `pip install -r requirements-pdf.txt` en un entorno virtual autorizado.
 3. Inicializar un proyecto con `python tools/misav.py init --proyecto /ruta/del/proyecto`.
 4. El inicializador crea .misav/ y, si no existe, AGENTS.md; si AGENTS.md o .misav/ ya existen no se sobreescriben. En un proyecto existente, revisar y adaptar AGENTS.md manualmente, conservar reglas y enlazar .misav/marco.json, instrucciones-agente.md y politica-evidencias.json. El agente debe consultar las fuentes vigentes antes de actuar.
 5. Ajustar la política de captura y las plantillas para el proyecto y riesgo. Establecer de forma técnica permisos, separación de entornos, protección de evidencias y publicación. .misav/ debe quedar fuera del contenido web público. Su .gitignore evita versionar expedientes y continuidad por defecto, pero no sustituye controles de acceso ni elimina registros que ya estén rastreados por Git.
-6. Crear un expediente por cada cambio. Editar los A1–A8 y control-cambio.json a partir de resultados reales, registrar decisiones humanas y enlazar IDs EV. La herramienta no concede ni verifica autoridad, no contacta servicios, no ejecuta pruebas ni firma.
+6. Para el registro manual con `misav.py`, crear un expediente por cambio, editar los A1–A8 y control-cambio.json y enlazar IDs EV. En el flujo coordinado use exclusivamente los comandos de `flujo.py` para actualizar los registros. Solo `ejecutar` inicia pruebas del proyecto. Ninguna herramienta concede autoridad, autentica ni firma.
 
 ## Ejemplo local completamente sintético
 Estos comandos no despliegan ni alteran bases de datos. Use una carpeta de demostración nueva. Ajuste rutas a su sistema. Los archivos de ejemplo son sintéticos; un expediente generado no es una certificación de ejecución.

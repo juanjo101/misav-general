@@ -3,6 +3,10 @@ no certifica evidencias, no autoriza despliegues ni firma documentos."""
 import argparse, hashlib, html, json, os, re, shutil, sys, tempfile
 from datetime import datetime, timezone
 from pathlib import Path
+if __package__:
+    from . import verificacion as v
+else:
+    import verificacion as v
 ROOT=Path(__file__).resolve().parents[1]
 VERSION="1.1 de trabajo"
 STAGES={f"E{i}" for i in range(1,9)}
@@ -18,19 +22,23 @@ def digest(p):
     with p.open("rb") as f:
         for b in iter(lambda:f.read(1024*1024),b""):h.update(b)
     return h.hexdigest()
-def read(p):return json.loads(p.read_text(encoding="utf-8"))
+def read(p):
+    if v.is_link(p):raise ValueError("Registro enlazado")
+    return json.loads(p.read_text(encoding="utf-8"))
 def write(p,data):
+    if v.is_link(p) or v.is_link(p.parent):raise ValueError("Destino enlazado")
     p.parent.mkdir(parents=True,exist_ok=True)
     with tempfile.NamedTemporaryFile(mode="w",encoding="utf-8",dir=p.parent,delete=False) as f:
         json.dump(data,f,ensure_ascii=False,indent=2);f.write("\n");n=f.name
     os.replace(n,p)
 def under(p,root):
+    v.ordinary(root,p)
     p=p.resolve();root=root.resolve()
     if not p.is_relative_to(root):raise ValueError("El archivo debe pertenecer al ámbito autorizado")
     return p
 def cfg(project):
     p=Path(project).resolve()
-    if (p/".misav").is_symlink():raise ValueError(".misav no puede ser un enlace")
+    v.ordinary(p,".misav/marco.json")
     q=under(p/".misav",p)
     if not (q/"marco.json").is_file():raise ValueError("Inicialice el proyecto MISAV primero")
     return q
@@ -53,10 +61,10 @@ def lock(p):
 def init(project):
     p=Path(project).resolve();p.mkdir(parents=True,exist_ok=True)
     q=p/".misav"
-    if q.exists() or q.is_symlink():raise ValueError(".misav ya existe: no se sobreescribe")
+    if q.exists() or v.is_link(q):raise ValueError(".misav ya existe: no se sobreescribe")
     shutil.copytree(ROOT/"proyecto-base"/".misav",q)
     a=p/"AGENTS.md"
-    if not a.exists() and not a.is_symlink():
+    if not a.exists() and not v.is_link(a):
         a.write_text("# Instrucciones del proyecto\n\nConsulte .misav/marco.json, .misav/instrucciones-agente.md, .misav/politica-evidencias.json y el expediente del cambio. Adapte y valide los controles técnicos antes de actuar.\n",encoding="utf-8")
     else:
         print("AGENTS.md existente conservado. Integre manualmente las referencias a .misav/.")
@@ -252,4 +260,6 @@ def main():
             return 1 if any(v.startswith(("FALTANTE","REFERENCIA","SIN EVIDENCIAS")) for _,v in r) else 0
         print(json.dumps(r,ensure_ascii=False,indent=2) if isinstance(r,dict) else str(r));return 0
     except (ValueError,OSError,KeyError,TypeError,AttributeError,json.JSONDecodeError) as e:print("No completado:",e,file=sys.stderr);return 1
-if __name__=="__main__":sys.exit(main())
+if __name__=="__main__":
+    v.utf8_console()
+    sys.exit(main())

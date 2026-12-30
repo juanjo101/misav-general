@@ -4,10 +4,10 @@ from tools.check_expediente import check
 ROOT=Path(__file__).resolve().parents[1]
 class TestExpediente(unittest.TestCase):
     def setUp(self):
-        self.d=json.loads((ROOT/"ejemplos/simulado-listo.json").read_text())
+        self.d=json.loads((ROOT/"ejemplos/simulado-listo.json").read_text(encoding="utf8"))
     def test_synthetic_structure(self):self.assertEqual(check(self.d),[])
     def test_blocked(self):
-        d=json.loads((ROOT/"ejemplos/bloqueado.json").read_text())
+        d=json.loads((ROOT/"ejemplos/bloqueado.json").read_text(encoding="utf8"))
         self.assertGreaterEqual(len(check(d)),3)
     def test_empty(self):self.assertTrue(check({}))
     def test_missing_evidence(self):

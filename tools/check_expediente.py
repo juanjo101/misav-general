@@ -5,6 +5,10 @@ import hashlib
 import json
 import sys
 from pathlib import Path
+if __package__:
+    from . import verificacion as v
+else:
+    import verificacion as v
 
 ARTIFACTS = tuple(f"A{i}" for i in range(1, 9))
 CONTROLS = tuple(f"C{i:02}" for i in range(1, 11))
@@ -62,7 +66,7 @@ STATES = {"cumple", "no_cumple", "informativo", "no_ejecutado", "bloqueado", "no
 
 def local_json(folder, name, kind):
     path = folder / name
-    if path.is_symlink() or not path.is_file():
+    if v.is_link(path) or v.is_link(folder) or not path.is_file():
         raise ValueError(f"{name}: falta archivo local ordinario")
     value = json.loads(path.read_text(encoding="utf-8"))
     if not isinstance(value, kind):
@@ -99,7 +103,7 @@ def manifest_index(folder, metadata):
             if not isinstance(filename,str) or not re.fullmatch(r"evidencias/"+eid+r"\.[a-z0-9]+",filename):
                 errors.append(f"{eid}: ruta de archivo inválida"); continue
             f=folder/filename
-            if filename in paths or f.is_symlink() or f.parent.is_symlink() or not f.is_file():
+            if filename in paths or v.is_link(f) or v.is_link(f.parent) or not f.is_file():
                 errors.append(f"{eid}: archivo faltante, duplicado o enlace"); continue
             paths.add(filename)
             if digest(f)!=row.get("sha256"):
@@ -114,7 +118,7 @@ def manifest_index(folder, metadata):
 
 def check_linked(path):
     """Comprueba vínculo documental local, jamás autenticidad de lo declarado."""
-    if path.name!="control-cambio.json" or path.is_symlink():
+    if path.name!="control-cambio.json" or any(v.is_link(x) for x in (path,path.parent,path.parent.parent)):
         return ["Use el control-cambio.json de un expediente local; ejemplos: --solo-estructura"]
     folder=path.parent.resolve()
     data=local_json(folder,"control-cambio.json",dict)
@@ -171,7 +175,7 @@ def check_linked(path):
             if not filled(id_) or key in seen or not isinstance(fn,str) or not fn.startswith(prefix) or "/" in fn[len(prefix):] or not fn.endswith((".html",".pdf")):
                 errors.append(f"{name}: ID/ruta inválido o duplicado"); continue
             seen.add(key); f=folder/fn
-            if f.is_symlink() or f.parent.is_symlink() or f.parent.parent.is_symlink() or not f.is_file() or digest(f)!=r.get("sha256"):
+            if any(v.is_link(x) for x in (f,f.parent,f.parent.parent)) or not f.is_file() or digest(f)!=r.get("sha256"):
                 errors.append(f"{name}: copia faltante/modificada: {id_}")
     return errors
 
@@ -198,4 +202,6 @@ def main():
         print("Estructura, referencias, archivos e integridad documental consistentes; no certifica hechos, firmas, identidad, seguridad ni autorización.")
     if data.get("modo")=="simulado": print("MODO SIMULADO — no acredita despliegue o pruebas reales.")
     return 0
-if __name__=="__main__":sys.exit(main())
+if __name__=="__main__":
+    v.utf8_console()
+    sys.exit(main())

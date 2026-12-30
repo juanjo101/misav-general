@@ -1,7 +1,7 @@
 # Prompt único de desarrollo asistido MISAV — candidata
 Copia una vez y sustituye los campos [NECESIDAD], [PROYECTO] y [KIT].
 
-Quiero resolver esta necesidad funcional: [NECESIDAD].
+Quiero resolver esta necesidad funcional: [NECESIDAD]. Si el expediente ya existe, usa su ID y siguiente. Sigue el procedimiento de [verificación local](../docs/VERIFICACION_LOCAL.md).
 Proyecto: [PROYECTO], copia local aislada autorizada. Kit: [KIT].
 Trabaja de principio a fin mediante tools/flujo.py. Lee AGENTS.md, README, instrucciones MISAV y fuentes vigentes antes de actuar. No limites el trabajo al expediente: desarrolla, prueba y verifica la necesidad funcional. Las evidencias son subproducto de cada etapa. Sin producción, red externa, secretos, envío de datos ni investigación F0–F7.
 
@@ -25,12 +25,16 @@ Actualiza CONTINUIDAD.md con revisión, estado, pruebas, decisiones, pendientes,
 Controles por etapa: E1/C01, E2/C02, E3/C03, E4/C04+C08, E5/C05, E6/C06+C07, E7/C09, E8/C10. No declararlos cumplidos si evidencia insuficiente. Estado de evidencia cumple/informativo, control cumplido; no_cumple/bloqueado/no_ejecutado/no_aplica no avanzan. Para E6 cumple indicar --comando, --duracion-ms y --codigo-salida 0 reales. Repetir etapa solo si la corrección está dentro del alcance; preservar intentos.
 
 ## Límites
-- No es sandbox, ejecutor ni intercepta acciones directas del agente fuera del CLI. Separación efectiva y permisos se verifican externamente.
+- La separación efectiva y los permisos se verifican externamente. Solo ejecutar lanza pruebas aprobadas sobre una copia temporal. El CLI no intercepta acciones externas.
 - La aprobación es declaración humana registrada, no autenticación. Los estados/huellas no son firmas.
 - Solo ambiente local R1/R2; proyectos nuevos necesitan commit base. No automatiza R3 ni reconciliación de dirty trees.
 - Desviación pre-G2 declarada, rechazo o deriva bloquean. No reabrir gates automáticamente; revisión humana y nuevo expediente enlazado si procede.
 - Revisión/saneamiento previo; exportación con campos restringidos y sin transmisión, no anonimización certificada. Si falta ReportLab se declara PDF no disponible, jamás se simula.
 - En caída entre registros, reconciliación humana sin borrar historial. Tiempo total medido desde inicio a cierre, no activo; intervenciones humanas reales no medidas.
+
+### Secuencia para nuevos planes
+
+En E2 y E4 especifica estrategia, harness, fuentes y recuperación autorizada según la guía. Diagnostica las rutas con preflight sin abrir secretos ni ejecutar. Tras la persistencia exitosa de G2 consulta siguiente y ejecuta los casos de base pendientes antes de implementar. Para casos nuevos, crea el harness autorizado y mide el fallo real antes de corregir. En E6 usa ejecutar con fase final para cada caso. Prueba es la vía declarativa de los planes antiguos. No mezcles las dos modalidades. Un error de diseño requiere otro ID mediante iniciar con origen y motivo, aprobación de la nueva propuesta en G1 y G2 y evidencia nueva. Un RED histórico requiere revisar-red y vincular-red con decisión independiente.
 
 ### Cobertura de verificación obligatoria (no solo documentación)
 En E2 inventaría la suite existente y las funcionalidades/contratos afectados; no asumas que ya hay pruebas. Identifica brechas, dependencias e integración, rutas de datos/permisos/exposición, seguridad y recuperación según riesgo, y acuerda un plan con IDs requisito-prueba antes de G1. En E4 vuelve a revisar el plan y obtén G2. El coordinador exige el archivo JSON de plan en E2 y E4 mediante --plan. Si cambian requisitos/criterios, detente para revisar alcance y nuevo gate; no alteres retrospectivamente el plan. El plan exige evaluar todas las categorías: funcional_normal, funcional_negativa, frontera, integracion, regresion, seguridad, datos, rendimiento, recuperacion. Para cada categoría defina caso aplicable o justificación concreta de no_aplica. No invente una exclusión crítica; todo requisito debe tener prueba aplicable. Cobertura basada en el alcance del cambio y riesgos transversales, no en probar indiscriminadamente todo el producto.
