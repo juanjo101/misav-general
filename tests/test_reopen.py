@@ -15,20 +15,14 @@ class TestReopen(unittest.TestCase):
     record=test_flujo.TestFlujo.record
     decision=test_flujo.TestFlujo.decision
     advance_to_g2=test_flujo.TestFlujo.advance_to_g2
+    run_case=test_flujo.TestFlujo.run_case
+    baseline_cases=test_flujo.TestFlujo.baseline_cases
     def setup_e6(self):
         self.advance_to_g2();self.decision("G2")
-        self.run_case(1,1)
+        self.baseline_cases()
         (self.p/"app.py").write_text("def norm(x): return x.strip()\n",encoding="utf8");self.git("add","app.py");self.git("commit","-qm","fixture correction")
         self.record("E5")
-    def run_case(self,i,expected):
-        t=time.monotonic_ns()
-        r=subprocess.run([sys.executable,"-B","test_local.py",str(i)],cwd=self.p,capture_output=True)
-        ms=(time.monotonic_ns()-t)//1000000;self.assertEqual(r.returncode,expected)
-        evidence=self.file(f"case{i}-{expected}")
-        if expected:
-            evidence.write_bytes(r.stderr.replace(os.fsencode(self.p), b"<fixture>"))
-        self.cli("prueba","--proyecto",self.p,"--cambio","CH-T","--archivo",evidence,"--id-prueba",f"T-{i:02}","--estado","cumple" if expected==0 else "no_cumple","--observado","fixture","--comando",f"python -B test_local.py {i}","--duracion-ms",str(ms),"--codigo-salida",str(expected),"--confirmar-sanitizado")
-        return ms
+
     def drift(self):
         (self.p/"app.py").write_text("def norm(x):\n return x.strip()\n",encoding="utf8");self.git("add","app.py");self.git("commit","-qm","second fixture correction")
     def review(self,code=0):

@@ -31,6 +31,8 @@ No edite las instantáneas. Para verificar una revisión vigente, repita el coma
 
 Las dos filas de diseño y aislamiento comparten C04 y A4. Los once renglones describen diez controles. El estado refleja la declaración del control y la etapa, con las verificaciones técnicas que permite el expediente. Una declaración compartida no demuestra por separado el contenido de cada práctica. El revisor debe examinar la evidencia, la independencia del ambiente y cualquier excepción.
 
+El campo de evidencias de un control admite varios EV separados por comas si incluyen el artefacto principal de la etapa. Cada copia debe existir, pertenecer a esa etapa y coincidir con su huella. Se rechazan duplicados y referencias ajenas. Los artefactos y decisiones del coordinador conservan su identificador principal único. Otros formatos históricos requieren revisión sin reescribirlos. Una declaración manual de éxito no constituye una ejecución verificada y queda pendiente.
+
 - **Conforme** requiere evidencia de cumplimiento declarada y decisión correspondiente aprobada. Un resultado de prueba indica el estado del caso. La aceptación técnica sigue dependiendo de G3.
 - **No conforme** indica fallo, rechazo o ausencia de un RED exigido para un GREEN.
 - **No aplica justificado** exige fundamento y aprobación correspondiente. Las exclusiones del plan requieren G1 y G2. Las de controles requieren la decisión vinculada.

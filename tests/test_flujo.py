@@ -8,7 +8,13 @@ class TestFlujo(unittest.TestCase):
         self.tmp=tempfile.TemporaryDirectory();self.p=Path(self.tmp.name).resolve()
         self.git("init","-q");self.git("config","user.name","Fixture");self.git("config","user.email","fixture@example.invalid")
         (self.p/"app.py").write_text("def norm(x): return x\n",encoding="utf8")
-        (self.p/"test_local.py").write_text('from app import norm\nimport sys\ncase=int(sys.argv[1])\nif case==1: assert norm(" x ")=="x"\nif case==2:\n try: norm(None)\n except (TypeError,AttributeError): pass\n else: raise AssertionError("negative")\nif case==3: assert norm("")==""\nif case==5: assert norm("abc")=="abc"\n',encoding="utf8")
+        (self.p/"test_local.py").write_text(
+            'from app import norm\nimport sys\ncase=int(sys.argv[1])\n'
+            'if case==1:\n assert norm(" x ")=="x"\n'
+            'if case==2:\n invalid=False\n try: norm(None)\n'
+            ' except (TypeError,AttributeError): invalid=True\n assert invalid\n'
+            'if case==3:\n assert norm("")==""\nif case==5:\n assert norm("abc")=="abc"\n',
+            encoding="utf8")
         self.git("add","app.py","test_local.py");self.git("commit","-qm","base sintética")
     def tearDown(self):self.tmp.cleanup()
     def git(self,*args):return subprocess.check_output(["git","-C",str(self.p),*args],stderr=subprocess.DEVNULL)
@@ -27,7 +33,11 @@ class TestFlujo(unittest.TestCase):
             cases=[]
             for i,cat in enumerate(flujo.CATEGORIES,1):
                 t={"id":f"T-{i:02}","requisito":"RQ-01","tipo":cat,"critica":i in (1,2,3,5),"aplicabilidad":"aplica" if i in (1,2,3,5) else "no_aplica"}
-                if t["aplicabilidad"]=="aplica":t.update(precondicion="fixture sintética",comando=f"python -B test_local.py {i}",esperado="assert del caso correcto",alcance="función norm",origen="nueva" if getattr(self,"sin_suite",False) else "existente",red_green=i==1,justificacion_red_green="caso de límite/regresión existente sin defecto conocido")
+                if t["aplicabilidad"]=="aplica":
+                    t.update(precondicion="fixture sintética",comando=f"python -B test_local.py {i}",esperado="assert del caso correcto",alcance="función norm",origen="nueva" if getattr(self,"sin_suite",False) else "existente",red_green=i==1,justificacion_red_green="caso de límite/regresión existente sin defecto conocido")
+                    t.update(estrategia="defecto" if i==1 else
+                             "regresion" if i==5 and t["origen"]=="existente" else "control",
+                             harness=["test_local.py"],fuentes=["app.py"])
                 else:t["justificacion"]="fixture de función pura sin integración, persistencia, servicio, red ni requisitos de rendimiento"
                 cases.append(t)
             misav.write(f,{"alcance":"validación norm","suite_base":"sin suite al inicio; crear harness autorizado" if getattr(self,"sin_suite",False) else "test_local.py sintético","requisitos":[{"id":"RQ-01","criterio":"normalizar texto"}],"pruebas":cases})
@@ -87,12 +97,21 @@ class TestFlujo(unittest.TestCase):
     def test_rules_drift(self):
         self.begin();(self.p/"AGENTS.md").write_text("regla alterada",encoding="utf8")
         self.record("E1",code=1)
+    def run_case(self,i,expected,phase="final"):
+        result=self.cli("ejecutar","--proyecto",self.p,"--cambio","CH-T","--fase",phase,
+                        "--id-prueba",f"T-{i:02}","--confirmar-aislado",code=expected)
+        self.assertEqual(result["codigo_salida"],expected)
+        self.assertEqual(result["clase"],"asercion_fallida" if expected else "aprobado")
+        return result["duracion_ms"]
+    def baseline_cases(self):
+        for i in (1,2,3,5):
+            self.run_case(i,int(i in (1,2)),"baseline")
     def test_g3_failed_case_blocks(self):
         self.advance_to_g2();self.decision("G2")
+        self.baseline_cases()
         (self.p/"app.py").write_text("def norm(x): return x # cambio insuficiente\n",encoding="utf8");self.git("add","app.py");self.git("commit","-qm","fixture fallo")
         self.record("E5")
-        t=time.monotonic_ns();r=subprocess.run([sys.executable,"-B","test_local.py","1"],cwd=self.p,capture_output=True);ms=(time.monotonic_ns()-t)//1000000;self.assertEqual(r.returncode,1)
-        self.cli("prueba","--proyecto",self.p,"--cambio","CH-T","--archivo",self.file("failed"),"--id-prueba","T-01","--estado","no_cumple","--observado","fixture falla","--comando","python -B test_local.py 1","--duracion-ms",str(ms),"--codigo-salida","1","--confirmar-sanitizado")
+        ms=self.run_case(1,1)
         self.record("E6","cumple",("--comando","prueba","--duracion-ms",str(ms),"--codigo-salida","0"),code=1);self.decision("G3",code=1)
     def test_new_suite_functional(self):
         self.sin_suite=True;test_source=(self.p/"test_local.py").read_text(encoding="utf8")
@@ -106,15 +125,10 @@ class TestFlujo(unittest.TestCase):
         if new_test_source:
             self.assertFalse((self.p/"test_local.py").exists())
             (self.p/"test_local.py").write_text(new_test_source,encoding="utf8");self.git("add","test_local.py");self.git("commit","-qm","harness nuevo, sin cambiar implementación")
-        # real fixture tests only after its simulated G2; no claim of human approval
-        def run_case(i,expected):
-            t=time.monotonic_ns();r=subprocess.run([sys.executable,"-B","test_local.py",str(i)],cwd=self.p,capture_output=True);elapsed=(time.monotonic_ns()-t)//1000000;self.assertEqual(r.returncode,expected)
-            evidence=self.file(f"case{i}-{expected}")
-            if expected:
-                evidence.write_bytes(r.stderr.replace(os.fsencode(self.p), b"<fixture>"))
-            self.cli("prueba","--proyecto",self.p,"--cambio","CH-T","--archivo",evidence,"--id-prueba",f"T-{i:02}","--estado","cumple" if expected==0 else "no_cumple","--observado","resultado de prueba sintética","--comando",f"python -B test_local.py {i}","--duracion-ms",str(elapsed),"--codigo-salida",str(expected),"--confirmar-sanitizado")
-            return elapsed
-        run_case(1,1)
+            self.run_case(1,1,"harness")
+        else:
+            self.baseline_cases()
+        run_case=self.run_case
         (self.p/"app.py").write_text("def norm(x): return x.strip()\n",encoding="utf8");self.git("add","app.py");self.git("commit","-qm","cambio real de fixture")
         self.record("E5")
         self.record("E6","cumple",("--comando","pruebas locales","--duracion-ms","0","--codigo-salida","0"),code=1)
@@ -124,7 +138,7 @@ class TestFlujo(unittest.TestCase):
         self.record("E6","cumple",("--comando","pruebas locales","--duracion-ms",str(elapsed),"--codigo-salida","0"))
         self.decision("G3");self.record("E7");self.decision("G4");self.record("E8");result=self.decision("G5")
         self.assertEqual(result["estado"],"exportado_borrador")
-        data=misav.read(Path(result["json"]));self.assertEqual(data["numero_gates_aprobados_declarados"],5);self.assertEqual([x["codigo_salida"] for x in data["pruebas_ejecutadas"]],[1,0,0,0,0]);self.assertNotIn("Fixture sin datos",json.dumps(data))
+        data=misav.read(Path(result["json"]));self.assertEqual(data["numero_gates_aprobados_declarados"],5);self.assertEqual([x["codigo_salida"] for x in data["pruebas_ejecutadas"]],([1] if new_test_source else [1,1,0,0])+[0,0,0,0]);self.assertNotIn("Fixture sin datos",json.dumps(data))
         self.assertTrue(Path(result["html"]).is_file())
         if result["pdf"]:self.assertTrue(Path(result["pdf"]).read_bytes().startswith(b"%PDF"))
         self.assertEqual(result,self.cli("exportar","--proyecto",self.p,"--cambio","CH-T"))

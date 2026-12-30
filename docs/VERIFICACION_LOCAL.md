@@ -35,7 +35,15 @@ Conserve el alcance, el inventario de suite, los requisitos y las nueve categor�
 - Declare la estrategia de todos los casos aplicables. El primer archivo de harness identifica la prueba. Liste también sus dependencias de prueba y fixtures. En fuentes incluya solo código autorizado. La lista opcional recuperar delimita qué fuentes pueden incorporarse o corregirse en un commit aislado para recuperar la base. Ninguna ruta se copia del árbol original.
 - Use rutas relativas con barras normales y archivos individuales. No se admiten enlaces, directorios, rutas privadas o patrones de búsqueda. El filtro de nombres es auxiliar. Revise el contenido de las rutas autorizadas en origen antes de aprobarlas.
 - Ejecución integrada disponible para scripts con aserciones en líneas propias, o `python -m pytest tests/caso.py::test_normalizar` con un único caso. Se usa el intérprete actual, sin shell, con Python aislado y sin plugins externos automáticos. Instale pytest en ese entorno solo si está autorizado. Adaptadores específicos de otros lenguajes quedan fuera de este ejecutor.
-- Para planes declarativos anteriores se conserva `prueba`. La evidencia de fallo de script requiere una traza completa saneada del caso. Un registro antiguo ambiguo sigue disponible para consulta y no se convierte en RED vinculable.
+- Los expedientes nuevos se identifican automáticamente con `esquema: 2` y requieren estrategia en cada caso aplicable. Solo una ejecución estructurada en fase final en la revisión de cierre puede cubrir el caso. La declaración manual `prueba` permanece disponible para planes declarativos anteriores. Una declaración de éxito conserva la evidencia, figura como `declarado_no_verificado` y queda pendiente en el acta. Para continuar hasta G3 abra otro expediente con plan explícito y decisiones nuevas. No edite los registros anteriores.
+
+### Límites de ejecución
+
+El coordinador fija la rama local y el worktree al inicio. Una revisión de E5 debe descender linealmente del commit de base. Se examinan las rutas de cada commit, incluidos los cambios revertidos, antes de lanzar el caso. La fase de recuperación solo admite las rutas de recuperación del caso. La creación del harness requiere su propio commit y solo admite archivos de harness nuevos desde la base o desde la recuperación confirmada. La implementación debe mantenerse en las fuentes y harness nuevos declarados. Si necesita ampliar el alcance, obtenga G1 y G2 en un expediente nuevo.
+
+La inspección local descarta variables de Git heredadas, desactiva conversores de texto, diffs externos y monitor de sistema de archivos, y bloquea filtros locales de limpieza o proceso. Respeta la política de finales de línea. Si se bloquea por configuración, preserve el repositorio y solicite una copia autorizada sin esos helpers. No rebaje la política del equipo.
+
+El supervisor separa el protocolo del texto que emite la prueba y comprueba la terminación y la observación del caso. Una salida 0 sin informe del adaptador, incluso con un marcador impreso, no acredita GREEN. El adaptador comparte proceso con el código probado. **No es una barrera contra código hostil.** No impide iniciar subprocesos, usar la red o acceder al sistema de archivos. El aislamiento es declarado y debe comprobarse externamente. El resultado no es evidencia independiente contra un ejecutor malicioso.
 
 Tras E2, repita `preflight --proyecto proyecto --cambio CH-B`. Compara rutas con el árbol Git de base y distingue presencia local, índice e ignorados. No abre los archivos de trabajo, no ejecuta tests ni copia archivos ignorados. La base de un worktree nuevo puede carecer de módulos presentes en el proyecto original. Compare los dos diagnósticos explícitos. No haga stash, reset ni limpieza de archivos ajenos.
 
@@ -72,6 +80,8 @@ python tools/flujo.py vincular-red --proyecto proyecto --cambio CH-B --origen CH
 ```
 
 La primera orden es de lectura. El archivo de la segunda debe contener cuatro claves. Use `procedencia` con el objeto íntegro devuelto por la primera, `decision` con valor `aprobado` solo tras aprobación expresa, `rol` y `motivo`. El revisor debe verificar también equivalencia semántica, datos y dependencias. Se exige un RED estructurado de este proyecto local en el mismo modo, con G2 propio y revisión antecesora, mismo caso, requisito, criterio, comando, harness y ambiente comparable. El vínculo fija los hashes del expediente original y vuelve a comprobarlos. Alterar o ampliar el expediente de origen después de vincularlo impide avanzar. La fecha del vínculo se conserva por separado. La evidencia vinculada no cuenta como ejecución ni reemplaza el GREEN final.
+
+Para un enlace nuevo, origen y destino deben tener sello de integridad válido, esquema compatible y el mismo ámbito local. No se promete importar evidencia sin sello o de otro worktree, aunque provenga del mismo repositorio remoto. Si falta procedencia verificable, conserve la documentación y solicite una nueva evaluación.
 
 ## Informe y pruebas del kit
 

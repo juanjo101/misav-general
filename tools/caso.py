@@ -1,13 +1,18 @@
 """Adaptador hijo. Un resultado positivo requiere que termine el caso elegido."""
 from pathlib import Path
 import ast
+import json
+import os
 import runpy
 import sys
 import traceback
 
 
-def finish(kind, status, engine="script"):
-    print("\nMISAV_RESULT", kind, engine, file=sys.stderr)
+def finish(kind, status, engine="script", observation=None):
+    # El supervisor reserva la tubería original. Ninguna línea impresa por
+    # el caso en stdout/stderr es parte del protocolo.
+    if type(status) is int:
+        os.write(channel,json.dumps([kind,status,engine,observation]).encode("ascii"))
     raise SystemExit(status)
 
 
@@ -36,7 +41,8 @@ def script(args):
         traceback.print_exc()
         frame = traceback.extract_tb(error.__traceback__)[-1]
         own = Path(frame.filename).resolve() == Path(args[0]).resolve()
-        finish("asercion_fallida" if own and frame.lineno in executed and frame.line.startswith("assert ") else "otro", 1)
+        finish("asercion_fallida" if own and frame.lineno in executed and frame.line.startswith("assert ") else "otro",
+               1, observation=frame.lineno)
     except SystemExit as error:
         finish("no_ejecutado" if not error.code else "otro", error.code)
     except Exception:
@@ -44,7 +50,7 @@ def script(args):
         finish("otro", 1)
     finally:
         sys.settrace(None)
-    finish("aprobado" if executed else "no_ejecutado", 0)
+    finish("aprobado" if executed else "no_ejecutado", 0, observation=min(executed,default=None))
 
 
 class Observer:
@@ -78,10 +84,13 @@ def pytest_case(node):
         kind = observer.results[0][1]
     elif code == 0:
         kind = "no_ejecutado"
-    finish(kind, code, pytest.__version__)
+    finish(kind, code, pytest.__version__,observer.results[0][0] if len(observer.results)==1 else None)
 
 
 if __name__ == "__main__":
+    channel=os.dup(sys.stdout.fileno())
+    os.set_inheritable(channel,False)
+    os.dup2(sys.stderr.fileno(),sys.stdout.fileno())
     sys.path.insert(0, str(Path.cwd()))
     if sys.argv[1] == "-B":
         script(sys.argv[2:])

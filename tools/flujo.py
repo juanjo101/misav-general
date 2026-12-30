@@ -37,10 +37,11 @@ GUIDE={
 
 git = v.git
 def snapshot(p):
-    root,head=os.fsdecode(git(p,"rev-parse","--show-toplevel","HEAD")).splitlines()
+    root,gitdir,head,branch=os.fsdecode(git(p,"rev-parse","--show-toplevel","--absolute-git-dir",
+                                           "HEAD","--symbolic-full-name","HEAD")).splitlines()
     root=Path(root).resolve()
     if root != p.resolve(): raise ValueError("Ejecute sobre la raíz del repositorio aislado")
-    status=git(p,"status","--porcelain=v1","-z","--untracked-files=all","--",".",":(exclude).misav",":(exclude).misav/**")
+    status=git(p,"status","--porcelain=v1","-z","--ignore-submodules=none","--untracked-files=all","--",".",":(exclude).misav",":(exclude).misav/**")
     tracked=any(x and not x.startswith(b"?? ") for x in status.split(b"\0"))
     diff=git(p,"diff","--no-ext-diff","--no-textconv","--binary","HEAD","--",".",":(exclude).misav",":(exclude).misav/**") if tracked else b""
     # Hash solo de salida Git; nunca se almacena diff ni lista de nombres, ni se leen
@@ -49,7 +50,8 @@ def snapshot(p):
     for name in ("AGENTS.md",".misav/marco.json",".misav/instrucciones-agente.md",".misav/politica-evidencias.json",".misav/.gitignore"):
         f=v.ordinary(p,name)
         if f.is_file():rules[name]=ce.digest(f)
-    return {"head":head,"firma":hashlib.sha256(status+b"\0"+diff).hexdigest(),"dirty":bool(status),"reglas":rules}
+    return {"head":head,"firma":hashlib.sha256(status+b"\0"+diff).hexdigest(),"dirty":bool(status),"reglas":rules,
+            "rama":branch,"worktree":v.fingerprint([str(root),str(Path(gitdir).resolve())])}
 def locate(p,c):
     raw=v.ordinary(p,Path(".misav")/"expedientes"/misav.ident(c))
     for name in ("flujo.json","metadata.json","control-cambio.json","evidencias.json","plan-verificacion.json","evidencias","artefactos"):
@@ -79,6 +81,11 @@ def next_step(s):return ORDER[s["paso"]] if s["paso"]<len(ORDER) else "EXPORTAR"
 def guard(p,d,s,allow_drift=False,historical=False):
     cur=s["snapshot"] if historical else snapshot(p)
     step=next_step(s)
+    if s.get("esquema")==2:
+        if any(not cur.get(k) or cur[k]!=s["baseline"].get(k) for k in ("rama","worktree")):
+            raise ValueError("Rama o worktree distinto del autorizado")
+    elif not historical:
+        cur={k:cur[k] for k in s["snapshot"]}
     if s.get("denegado"):raise ValueError("Gate denegado. Abrir revisión humana; no se reanuda automáticamente")
     if not allow_drift and step!="E5" and cur != s["snapshot"]:
         raise ValueError("Deriva del repositorio respecto al último estado autorizado")
@@ -119,7 +126,7 @@ def guard(p,d,s,allow_drift=False,historical=False):
         validate_links(p,d,s,rows,cur["head"])
     return cur
 CATEGORIES=("funcional_normal","funcional_negativa","frontera","integracion","regresion","seguridad","datos","rendimiento","recuperacion")
-def validate_plan(value):
+def validate_plan(value, *, legacy=False):
     if not isinstance(value,dict) or not isinstance(value.get("alcance"),str) or not value["alcance"].strip() or not isinstance(value.get("suite_base"),str) or not value["suite_base"].strip():
         raise ValueError("Plan requiere alcance del cambio e inventario/suite base")
     req=value.get("requisitos");tests=value.get("pruebas")
@@ -145,13 +152,31 @@ def validate_plan(value):
     if covered!=rid:raise ValueError("Requisito sin prueba aplicable")
     if not any(t["tipo"]=="funcional_normal" and t["aplicabilidad"]=="aplica" for t in tests):raise ValueError("Falta prueba funcional normal")
     applicable=[t for t in tests if t["aplicabilidad"]=="aplica"]
-    if any("estrategia" in t for t in applicable) and not all("estrategia" in t for t in applicable):
+    if (not legacy or any("estrategia" in t for t in applicable)) and not all("estrategia" in t for t in applicable):
         raise ValueError("Completar estrategia en todos los casos aplicables")
     return value
 def load_plan(d,s):
     path=d/"plan-verificacion.json"
     if not path.is_file() or path.is_symlink() or ce.digest(path)!=s.get("plan_sha256"):raise ValueError("Plan de verificación ausente o alterado")
-    return validate_plan(ce.local_json(d,path.name,dict))
+    return validate_plan(ce.local_json(d,path.name,dict),legacy=s.get("esquema")!=2)
+
+def structured_green(d,s,plan,t,event,row,revision):
+    if (s.get("esquema")!=2 or "estrategia" not in t or event.get("fase")!="final"
+            or event.get("clase")!="aprobado" or event.get("revision")!=revision
+            or row["tipo"]!="resultado-prueba" or row["etapa"]!="E6" or row["estado"]!="cumple"
+            or row["codigo_salida"]!=0 or row["comando_declarado"]!=t["comando"]
+            or row["requisito"]!=t["requisito"] or row["archivo"]!="evidencias/"+row["id"]+".json"):
+        return False
+    data=ce.local_json(d,row["archivo"],dict)
+    expected={"fase":"final","clase":"aprobado","salida_saneada":"aprobado","codigo_salida":0,
+              "duracion_ms":row["duracion_ms"],"revision":revision,"cambio":s["cambio"],
+              "prueba_id":t["id"],"criterio":criterion(plan,t),"requisito":t["requisito"],
+              "comando":t["comando"],"caso_sha256":v.fingerprint(t),"plan_sha256":s["plan_sha256"],
+              "ambiente":event["ambiente"]}
+    objects=data.get("objetos",{})
+    return (all(data.get(k)==val for k,val in expected.items()) and bool(event["ambiente"])
+            and set(objects)==set(t["harness"]+t["fuentes"]) and all(objects.values())
+            and event["harness"]=={name:objects[name] for name in t["harness"]})
 def plan_status(d,s,revision):
     plan=load_plan(d,s);rows={r["id"]:r for r in ce.local_json(d,"evidencias.json",list)}
     result=[]
@@ -162,17 +187,24 @@ def plan_status(d,s,revision):
         state="no_aplica" if t["aplicabilidad"]=="no_aplica" else last["estado"] if last else "no_ejecutado"
         links=[e for e in s["eventos"] if e["resultado"]=="red_vinculado" and e["prueba_id"]==t["id"]]
         final=current[-1][0] if current else {}
+        verified=bool(last and structured_green(d,s,plan,t,final,last,revision))
+        if state=="cumple" and not verified:
+            state="declarado_no_verificado"
         red=any(r["estado"]=="no_cumple" and r["revision"]!=revision and r["codigo_salida"]==1
                 and e.get("clase")=="asercion_fallida" and e.get("harness")==final.get("harness")
                 and e.get("ambiente")==final.get("ambiente") for e,r in attempts)
-        red_green_ok=bool(t.get("red_green") and last and last["estado"]=="cumple" and (red or links))
+        red_green_ok=bool(t.get("red_green") and verified and (red or links))
         result.append({"id":t["id"],"origen":t.get("origen"),"red_green_requerido":t.get("red_green",False),"red_green_verificado":red_green_ok,"requisito":t["requisito"],"tipo":t["tipo"],"critica":t["critica"],"estado":state,"ev":last["id"] if last else None,"codigo_salida":last["codigo_salida"] if last else None,"duracion_ms":last["duracion_ms"] if last else None,"intentos":len(attempts)})
         result[-1].update(estrategia=t.get("estrategia","declarada"),historicos=len(links),
                           clase=final.get("clase","sin_clasificar" if last else "no_ejecutado"))
+        result[-1]["ejecucion_verificada"]=verified
+        if state=="declarado_no_verificado":
+            result[-1]["clase"]="sin_clasificar"
         if t["aplicabilidad"]=="no_aplica":
             result[-1].update(estrategia="no_aplica",origen=None,red_green_requerido=False)
     return result
 def require_coverage(d,s,revision):
+    if s.get("esquema")!=2:raise ValueError("Expediente legado no verificable. Abrir continuación con nuevo G1/G2")
     if baseline_pending(d,s,s["snapshot"]):raise ValueError("Falta baseline reproducible o recuperación")
     incomplete=[t["id"] for t in plan_status(d,s,revision) if t["estado"] not in ("cumple","no_aplica") or (t["red_green_requerido"] and not t["red_green_verificado"])]
     if incomplete:raise ValueError("Verificación incompleta/fallida para la revisión actual: "+", ".join(incomplete))
@@ -180,6 +212,7 @@ def start(p,c,titulo,riesgo,modo,origin=None,reason=None):
     # No iniciar si hay cambios de usuario. Antes de escribir, caller confirma
     # ambiente aislado. No se ejecutan scripts de proyecto ni se editan AGENTS existentes.
     before=snapshot(p)
+    if not before["rama"].startswith("refs/heads/"):raise ValueError("Seleccione una rama local autorizada")
     if before["dirty"]:return {"estado":"bloqueado_dirty","snapshot":before,"accion":"Preserve el árbol original. Cree y autorice un worktree/copia del commit; no stash, reset ni copiar secretos."}
     if riesgo=="R3":return {"estado":"bloqueado_r3","accion":"R3 requiere plan humano independiente y barreras verificadas; este piloto fluido local admite R1/R2 únicamente."}
     v.ordinary(p,Path(".misav")/"expedientes"/misav.ident(c))
@@ -190,9 +223,10 @@ def start(p,c,titulo,riesgo,modo,origin=None,reason=None):
     else:misav.cfg(p)
     d=misav.create(p,c,titulo,riesgo,"Rol técnico autorizado",modo)
     ctl=ce.local_json(d,"control-cambio.json",dict)
-    ctl["entorno"]="local aislado";misav.write(d/"control-cambio.json",ctl)
+    ctl["entorno"]="local, aislamiento declarado";misav.write(d/"control-cambio.json",ctl)
     s={"version":VERSION,"cambio":c,"riesgo":riesgo,"modo":modo,"inicio":misav.now(),"paso":0,"snapshot":snapshot(p),"baseline":before,"eventos":[],"denegado":False}
     s["proyecto"]=v.fingerprint(str(p.resolve()))
+    s["esquema"]=2
     if origin:s.update(propuesta=prior,motivo=reason)
     save(d,s)
     return {"estado":"iniciado","paso":"E1","accion":GUIDE["E1"]}
@@ -226,7 +260,7 @@ def stage(p,c,step,file,state,controls,command,ms,exitcode,exceptions=(),justifi
         raise ValueError(f"Paso fuera de secuencia; siguiente {expected}")
     if state=="cumplido":raise ValueError("Vocabulario: evidencia cumple; control cumplido se asigna internamente")
     if step in ("E1","E2","E3","E4") and (command or ms is not None or exitcode is not None):
-        row=misav.register(p,c,step,"desviacion-pre-G2","informativo",cur["head"],"local aislado","declaracion de ejecución previa","rol ejecutor","no ejecutar antes de G2","ejecución anticipada declarada",archivo=file,confirmed=True,command=command,duration_ms=ms,exit_code=exitcode)
+        row=misav.register(p,c,step,"desviacion-pre-G2","informativo",cur["head"],"local, aislamiento declarado","declaracion de ejecución previa","rol ejecutor","no ejecutar antes de G2","ejecución anticipada declarada",archivo=file,confirmed=True,command=command,duration_ms=ms,exit_code=exitcode)
         s["denegado"]=True;append(d,s,step,"desviacion_pre_G2",row["id"]);raise ValueError("Ejecución anterior a G2 declarada; registrada desviación, revisión humana obligatoria")
     new_plan=None
     if step in ("E2","E4") and state in ("cumple","informativo"):
@@ -239,7 +273,10 @@ def stage(p,c,step,file,state,controls,command,ms,exitcode,exceptions=(),justifi
             new_plan=plan
     if step=="E5":
         if baseline_pending(d,s,cur):raise ValueError("Baseline pendiente o incidente sin recuperación autorizada. Revisar siguiente o abrir nuevo G1/G2")
-        git(p,"merge-base","--is-ancestor",s["baseline"]["head"],cur["head"])
+        if s.get("esquema")!=2:raise ValueError("Expediente legado. Abrir continuación antes de implementar")
+        allowed={name for case in load_plan(d,s)["pruebas"] if case["aplicabilidad"]=="aplica"
+                 for name in case["fuentes"]+(case["harness"] if case["origen"]=="nueva" else [])}
+        v.check_history(p,s["baseline"]["head"],cur["head"],allowed)
         # Este flujo requiere commit local aislado para fijar revisión; archivos de
         # documentación creados por init pueden permanecer sin rastrear.
         if cur["head"]==s["baseline"]["head"]:raise ValueError("E5: no consta nuevo commit local de implementación")
@@ -255,7 +292,7 @@ def stage(p,c,step,file,state,controls,command,ms,exitcode,exceptions=(),justifi
         raise ValueError("Excepción no permitida, duplicada o sin justificación")
     if state in ("cumple","informativo") and set(controls)|set(exceptions)!=set(CONTROL[step]):
         raise ValueError("Indique explícitamente controles de etapa evaluados; no se autodeclaran")
-    row=misav.register(p,c,step,"resultado-etapa",state,cur["head"],"local aislado","registro local revisable","rol ejecutor","entregable de etapa", "resultado declarado en copia",archivo=file,confirmed=True,command=command,duration_ms=ms,exit_code=exitcode)
+    row=misav.register(p,c,step,"resultado-etapa",state,cur["head"],"local, aislamiento declarado","registro local revisable","rol ejecutor","entregable de etapa", "resultado declarado en copia",archivo=file,confirmed=True,command=command,duration_ms=ms,exit_code=exitcode)
     if state not in ("cumple","informativo") or (step=="E6" and state!="cumple"):
         append(d,s,step,"no_avanzado",row["id"]);return {"estado":"no_avanzado","paso":step,"ev":row["id"]}
     if new_plan is not None:
@@ -272,7 +309,7 @@ def record_early_deviation(p,c,file,confirm):
     if next_step(s) not in ("E1","E2","G1","E3","E4","G2") or cur==s["snapshot"]:
         raise ValueError("No consta deriva previa a G2 en este flujo; documentar incidente por separado")
     stage0=next_step(s) if next_step(s).startswith("E") else GATE_STAGE[next_step(s)]
-    row=misav.register(p,c,stage0,"desviacion-mutacion-pre-g2","informativo",cur["head"],"local aislado","declaración revisada","rol ejecutor","no mutar antes de G2","deriva observada antes de registro G2; no convalidada",archivo=file,confirmed=True)
+    row=misav.register(p,c,stage0,"desviacion-mutacion-pre-g2","informativo",cur["head"],"local, aislamiento declarado","declaración revisada","rol ejecutor","no mutar antes de G2","deriva observada antes de registro G2; no convalidada",archivo=file,confirmed=True)
     s["denegado"]=True;append(d,s,next_step(s),"desviacion_mutacion_pre_G2",row["id"])
     return {"estado":"bloqueado","ev":row["id"],"accion":"Conservar el expediente; abrir nuevo ID enlazado y nueva revisión/permiso con baseline autorizado. No retroactivar G2."}
 
@@ -285,7 +322,7 @@ def review_drift(p,c):
     if cur["head"]==prev["head"]:raise ValueError("No hay revisión nueva; no se puede convalidar cambios sucios")
     if cur["firma"]!=prev["firma"] or cur["reglas"]!=prev["reglas"]:
         raise ValueError("Dirty/deriva de reglas: no reconciliar; preserve cambios ajenos")
-    subprocess.check_call(["git","-C",str(p),"merge-base","--is-ancestor",prev["head"],cur["head"]],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+    git(p,"merge-base","--is-ancestor",prev["head"],cur["head"])
     revs=git(p,"rev-list","--reverse","--ancestry-path",prev["head"]+".."+cur["head"]).decode().splitlines()
     if not revs:raise ValueError("Sin commits nuevos")
     paths=set()
@@ -298,7 +335,7 @@ def review_drift(p,c):
         v.ordinary(p,path)
         if any(x in (".misav","AGENTS.md",".git","..") for x in Path(path).parts) or path.startswith("/") or (p/path).is_symlink():
             raise ValueError("Ruta protegida o enlace; revisar en nuevo expediente")
-    diff=git(p,"diff","--binary",prev["head"],cur["head"])
+    diff=git(p,"diff","--no-ext-diff","--no-textconv","--binary",prev["head"],cur["head"])
     return {"revision_anterior":prev["head"],"revision_nueva":cur["head"],"diff_sha256":hashlib.sha256(diff).hexdigest(),"rutas":sorted(paths),"commits":revs,"estado":"requiere_revision_y_autorizacion_humana","advertencia":"Cambio ya ocurrido; no implica permiso retroactivo. Toda prueba aplicable se repite en nueva revisión."}
 
 def reconcile(p,c,file,confirm,approved_paths):
@@ -315,7 +352,7 @@ def reconcile(p,c,file,confirm,approved_paths):
     cur=snapshot(p);previous=s["snapshot"];ctl=ce.local_json(d,"control-cambio.json",dict)
     if cur["head"]!=info["revision_nueva"] or cur["firma"]!=previous["firma"] or cur["reglas"]!=previous["reglas"]:
         raise ValueError("Deriva durante revisión; repetir diagnóstico")
-    row=misav.register(p,c,"E5","reconciliacion-e6","informativo",cur["head"],"local aislado","revisión posterior declarada","rol aprobador","revisión y alcance reconciliados", "desviación por nueva revisión; continuidad autorizada sin retroactividad",archivo=file,confirmed=True)
+    row=misav.register(p,c,"E5","reconciliacion-e6","informativo",cur["head"],"local, aislamiento declarado","revisión posterior declarada","rol aprobador","revisión y alcance reconciliados", "desviación por nueva revisión; continuidad autorizada sin retroactividad",archivo=file,confirmed=True)
     ctl["artefactos"]["A5"]=row["id"];ctl["controles"]["C05"].update(estado="cumplido",evidencia=row["id"])
     for k in ("C06","C07"):ctl["controles"][k].update(estado="pendiente",evidencia="",justificacion="",aprobador="")
     misav.write(d/"control-cambio.json",ctl)
@@ -327,13 +364,13 @@ def test_event(p,c,file,command,ms,exitcode,test_id,result_state,observed):
     if not command.strip() or (result_state!="no_ejecutado" and (ms is None or ms<0 or exitcode is None)):raise ValueError("Comando y duración de prueba reales requeridos")
     if step not in ("E5","E6"):
         stage0=step if step.startswith("E") else GATE_STAGE.get(step,"E8")
-        row=misav.register(p,c,stage0,"desviacion-prueba-fuera-secuencia","informativo",cur["head"],"local aislado","ejecución declarada","rol ejecutor","ejecutar solo E5/E6","prueba fuera de secuencia",archivo=file,confirmed=True,command=command,duration_ms=ms,exit_code=exitcode)
+        row=misav.register(p,c,stage0,"desviacion-prueba-fuera-secuencia","informativo",cur["head"],"local, aislamiento declarado","ejecución declarada","rol ejecutor","ejecutar solo E5/E6","prueba fuera de secuencia",archivo=file,confirmed=True,command=command,duration_ms=ms,exit_code=exitcode)
         s["denegado"]=True;append(d,s,step,"desviacion_prueba_fuera_secuencia",row["id"]);raise ValueError("Prueba fuera de secuencia documentada; revisión humana")
     plan=load_plan(d,s);test=next((t for t in plan["pruebas"] if t["id"]==test_id),None)
     if not test or test["aplicabilidad"]!="aplica" or command!=test["comando"] or not observed.strip():
         raise ValueError("ID, comando, aplicabilidad u observado fuera del plan")
     if result_state=="cumple" and exitcode!=0:raise ValueError("Salida no cero no puede declararse cumple")
-    if "estrategia" in test:raise ValueError("Plan automatizado. Use ejecutar para capturar el resultado")
+    if s.get("esquema")==2 or "estrategia" in test:raise ValueError("Plan automatizado. Use ejecutar para capturar el resultado")
     if result_state not in ("cumple","no_cumple","no_ejecutado"):raise ValueError("Resultado de ejecución inválido")
     if cur["firma"]!=s["snapshot"]["firma"] or cur["reglas"]!=s["snapshot"]["reglas"]:
         raise ValueError("No atribuir pruebas con deriva a un commit")
@@ -346,7 +383,7 @@ def test_event(p,c,file,command,ms,exitcode,test_id,result_state,observed):
         entry=command.split()[2]
         harness=v.tree(p,cur["head"],[entry])
         if kind=="asercion_fallida" and not harness[entry]:kind="otro"
-    row=misav.register(p,c,step,"resultado-prueba",result_state,cur["head"],"local aislado","ejecución declarada","rol ejecutor",test["esperado"],test_id+": "+observed,archivo=file,confirmed=True,requirement=test["requisito"],command=command,duration_ms=ms,exit_code=exitcode)
+    row=misav.register(p,c,step,"resultado-prueba",result_state,cur["head"],"local, aislamiento declarado","ejecución declarada","rol ejecutor",test["esperado"],test_id+": "+observed,archivo=file,confirmed=True,requirement=test["requisito"],command=command,duration_ms=ms,exit_code=exitcode)
     s["eventos"].append({"paso":step,"resultado":"prueba_ejecutada","ev":row["id"],"fecha":misav.now(),"prueba_id":test_id,"clase":kind,"harness":harness,"criterio":criterion(plan,test)});save(d,s)
     return {"estado":"registrado","paso":step,"ev":row["id"],"codigo_salida":exitcode,"clase":kind}
 def gate(p,c,step,decision,file,role,confirm):
@@ -363,7 +400,7 @@ def gate(p,c,step,decision,file,role,confirm):
     if decision not in ("aprobado","rechazado","pospuesto"):raise ValueError("Decisión inválida")
     # El archivo de decisión ya revisado contiene la aprobación/excepción real;
     # este programa no autentica su emisor ni autoriza por sí mismo.
-    row=misav.register(p,c,GATE_STAGE[step],"decision-humana-declarada","informativo",cur["head"],"local aislado","decisión humana declarada","rol aprobador","decisión explícita","decisión "+decision,archivo=file,confirmed=True)
+    row=misav.register(p,c,GATE_STAGE[step],"decision-humana-declarada","informativo",cur["head"],"local, aislamiento declarado","decisión humana declarada","rol aprobador","decisión explícita","decisión "+decision,archivo=file,confirmed=True)
     ctl=ce.local_json(d,"control-cambio.json",dict);ctl["decisiones"][step].update(estado=decision,responsable=role,fecha=misav.now(),evidencia=row["id"])
     if decision=="aprobado":
         for key in {"G2":("C08",),"G3":("C07",)}.get(step,()):
@@ -397,7 +434,7 @@ def export(p,c):
     errors=ce.check_linked(d/"control-cambio.json")
     if errors:raise ValueError("Cierre documental bloqueado: "+"; ".join(errors))
     previous=v.ordinary(d,"exportacion/integridad-exportacion.json")
-    if "integridad" not in s and previous.exists():
+    if s.get("esquema")!=2 and previous.exists():
         # Los cierres anteriores se leen sin reinterpretar ni regenerar su matriz.
         folder=previous.parent
         hashes=ce.local_json(folder,previous.name,dict)
@@ -532,7 +569,7 @@ def generated(p,c,d,data,**fields):
     with tempfile.TemporaryDirectory(dir=d/"artefactos") as tmp:
         target=Path(tmp)/"registro.json"
         misav.write(target,data)
-        return misav.register(p,c,archivo=target,confirmed=True,environment="local aislado",**fields)
+        return misav.register(p,c,archivo=target,confirmed=True,environment="local, aislamiento declarado",**fields)
 
 
 def needs_base(t):
@@ -562,6 +599,8 @@ def baseline_pending(d,s,cur):
 def execute(p,c,test_id,phase,confirm):
     if not confirm:raise ValueError("Confirme aislamiento externo y ejecución autorizada")
     d,s=locate(p,c)
+    if s.get("esquema")!=2 or phase not in ("baseline","recuperacion","harness","final"):
+        raise ValueError("Se requiere un expediente nuevo con fase y ámbito de ejecución autorizados")
     step=next_step(s)
     if step!=("E6" if phase=="final" else "E5") or not any(
             e["paso"]=="G2" and e["resultado"]=="avanzado" for e in s["eventos"]):
@@ -581,12 +620,18 @@ def execute(p,c,test_id,phase,confirm):
         if (not t.get("recuperar") or rev==baseline or any("incidente" not in r for r in todo)
                 or not any(r["id"]==test_id for r in todo)):
             raise ValueError("Recuperación sin incidente, alcance o baseline completo")
-        changed=git(p,"diff","--name-only","--no-renames","-z",baseline,rev).decode().split("\0")
-        if not set(filter(None,changed))<=set(t["recuperar"]):
-            raise ValueError("Recuperación fuera de alcance. Nuevo G1/G2")
-        git(p,"merge-base","--is-ancestor",baseline,rev)
+        v.check_history(p,baseline,rev,t["recuperar"])
+        v.preflight(p,t["harness"]+t["fuentes"],rev)
     if phase=="harness" and (t["origen"]!="nueva" or baseline_pending(d,s,cur)):
         raise ValueError("Harness nuevo solo después de baseline")
+    if phase=="harness":
+        recovered=[e["revision"] for e in s["eventos"] if e.get("fase")=="recuperacion"
+                   and e["clase"] in ("aprobado","asercion_fallida")]
+        start_rev=recovered[-1] if recovered else baseline
+        if rev==start_rev:raise ValueError("Versione primero el harness nuevo autorizado")
+        allowed={path for case in plan["pruebas"] if case.get("origen")=="nueva"
+                 and case["aplicabilidad"]=="aplica" for path in case["harness"]}
+        v.check_history(p,start_rev,rev,allowed)
     result=v.run(p,rev,t)
     if snapshot(p)!=cur:raise ValueError("Deriva durante ejecución. Revisar incidente")
     kind=result["clase"]
@@ -595,7 +640,7 @@ def execute(p,c,test_id,phase,confirm):
           "caso_sha256":v.fingerprint(t),"plan_sha256":s["plan_sha256"]}
     row=generated(p,c,d,data,stage=step,kind="resultado-prueba",
                   state="cumple" if kind=="aprobado" else "no_cumple",revision=rev,
-                  origin="ejecución aislada "+phase,actor="coordinador local",
+                  origin="ejecución local, aislamiento declarado, fase "+phase,actor="coordinador local",
                   expected=t["esperado"],observed=test_id+": "+kind,requirement=t["requisito"],
                   command=t["comando"],duration_ms=result["duracion_ms"],exit_code=result["codigo_salida"])
     event={"paso":step,"resultado":"prueba_ejecutada","ev":row["id"],"fecha":row["fecha"],
@@ -610,6 +655,9 @@ def provenance(p,d,s,origin,eid,test_id,revision):
     if origin.casefold()==s["cambio"].casefold() or not ce.EV_RE.fullmatch(eid):
         raise ValueError("Se exige otro expediente y EV exacto")
     folder,old=locate(p,origin)
+    if s.get("esquema")==2 and (old.get("esquema")!=2 or
+            old["baseline"].get("worktree")!=s["baseline"]["worktree"]):
+        raise ValueError("RED sin esquema compatible o de otro worktree")
     if (old.get("proyecto")!=v.fingerprint(str(p.resolve())) or old.get("proyecto")!=s.get("proyecto")
             or old["modo"]!=s["modo"] or "integridad" not in old):
         raise ValueError("Proyecto, modo o integridad de origen incompatible")
@@ -630,7 +678,8 @@ def provenance(p,d,s,origin,eid,test_id,revision):
             or event.get("prueba_id")!=test_id or row["tipo"]!="resultado-prueba"
             or row["estado"]!="no_cumple" or row["codigo_salida"]!=1
             or row["revision"]!=event.get("revision") or row["comando_declarado"]!=case["comando"]
-            or row["requisito"]!=case["requisito"] or row["entorno"]!="local aislado"
+            or row["requisito"]!=case["requisito"]
+            or row["entorno"]!=("local, aislamiento declarado" if old.get("esquema")==2 else "local aislado")
             or row["archivo"]!="evidencias/"+eid+".json"):
         raise ValueError("Se requiere aserción ejecutada y fallida con evidencia estructurada")
     data=ce.local_json(folder,row["archivo"],dict)
@@ -643,8 +692,7 @@ def provenance(p,d,s,origin,eid,test_id,revision):
               "ambiente":event["ambiente"],"fase":event["fase"]}
     if data!=expected or not all(objects.values()) or sha==revision:
         raise ValueError("Evidencia o revisión no comparable")
-    subprocess.check_call(["git","-C",str(p),"merge-base","--is-ancestor",sha,revision],
-                          stderr=subprocess.DEVNULL)
+    git(p,"merge-base","--is-ancestor",sha,revision)
     harness=v.tree(p,revision,case["harness"])
     if harness!=event["harness"] or any(objects[k]!=value for k,value in harness.items()):
         raise ValueError("Harness distinto en revisión final")
@@ -676,6 +724,7 @@ def validate_links(p,d,s,rows,revision):
 
 def link(p,c,origin,eid,test_id,file=None,confirm=False):
     d,s=locate(p,c)
+    if s.get("esquema")!=2:raise ValueError("Vínculos nuevos requieren expediente de esquema 2")
     cur=guard(p,d,s)
     if next_step(s)!="E6":raise ValueError("Revisar vínculo en E6 del destino")
     info=provenance(p,d,s,origin,eid,test_id,cur["head"])

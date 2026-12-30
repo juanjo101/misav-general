@@ -1,5 +1,6 @@
 """Verificación local de casos Python en una copia mínima de objetos Git."""
 import hashlib
+import ast
 import json
 import os
 from pathlib import Path
@@ -87,9 +88,63 @@ def validate_case(t):
         raise ValueError("El comando no corresponde al harness")
 
 
+def inspect_git(p, *args, optional=False, line_endings=False):
+    # No heredar GIT_DIR, índice, configuración inyectada, pagers ni helpers.
+    env = {k: os.environ[k] for k in ("PATH", "SYSTEMROOT", "WINDIR", "TEMP", "TMP", "TMPDIR")
+           if k in os.environ}
+    env.update(GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1", GIT_TERMINAL_PROMPT="0",
+               GIT_NO_LAZY_FETCH="1", GIT_ALLOW_PROTOCOL="", GIT_ATTR_NOSYSTEM="1")
+    if line_endings:
+        # Consultar solo la política de fin de línea de la instalación.
+        # No aplicar helpers ni configuración de usuario a inspecciones del árbol.
+        del env["GIT_CONFIG_GLOBAL"],env["GIT_CONFIG_NOSYSTEM"]
+    cmd = ["git", "--no-pager", "--no-optional-locks", "--no-replace-objects",
+           "-c", "core.fsmonitor=false", "-c", "core.hooksPath="+os.devnull,
+           "-c", "submodule.recurse=false", "-c", "log.showSignature=false", "-C", str(p)]
+    if args[0] in ("diff","diff-tree","log"):
+        args = (args[0],"--no-ext-diff","--no-textconv",*args[1:])
+    if args[0] in ("status","diff"):
+        endings=inspect_git(p,"config","--get-regexp",r"^core\.(autocrlf|eol)$",
+                            optional=True,line_endings=True)
+        for key,value in re.findall(rb"^(core\.(?:autocrlf|eol)) (true|false|input|native|lf|crlf)$",
+                                    endings.stdout.lower(),re.M):
+            cmd.extend(["-c",key.decode()+"="+value.decode()])
+    proc = subprocess.run([*cmd,*args], env=env, stdin=subprocess.DEVNULL,
+                          stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+    if proc.returncode and not (optional and proc.returncode == 1):
+        raise ValueError("Inspección Git bloqueada: "+args[0])
+    return proc
+
+
 def git(p, *args):
-    return subprocess.check_output(["git", "--no-optional-locks", "-C", str(p), *args],
-                                   stderr=subprocess.DEVNULL)
+    if args[0] in ("status","diff"):
+        # Git puede ejecutar filtros clean/process incluso durante status.
+        filters = inspect_git(p,"config","--includes","--name-only","--get-regexp",
+                              r"^filter\..*\.(clean|process)$",optional=True)
+        if not filters.returncode:
+            raise ValueError("Filtros Git locales activos. Use una copia autorizada sin helpers")
+    return inspect_git(p,*args).stdout
+
+
+def check_history(p, base, head, allowed):
+    """Comprobar cada salto, incluidos cambios revertidos antes del HEAD."""
+    if not SHA.fullmatch(base) or not SHA.fullmatch(head):
+        raise ValueError("Revisiones no válidas")
+    if base == head:
+        return
+    span=base+".."+head
+    current=head
+    for line in git(p,"rev-list","--parents",span).decode().splitlines():
+        pair=line.split()
+        if len(pair)!=2 or pair[0]!=current:
+            raise ValueError("Historia no lineal o revisión fuera de la base")
+        current=pair[1]
+    if current!=base:
+        raise ValueError("La revisión no desciende de la base autorizada")
+    touched=git(p,"log","--format=","--name-only","--no-renames","-z",span)
+    paths=set(filter(None,touched.decode("utf8").split("\0")))
+    if not paths or not paths<=set(allowed):
+        raise ValueError("Commit con rutas fuera del plan aprobado")
 
 
 def tree(p, revision, names):
@@ -120,8 +175,7 @@ def preflight(p, names, revision=None):
             raise ValueError("Se requiere archivo ordinario")
         state = "rastreado"
         if name not in tracked:
-            proc = subprocess.run(["git", "--no-optional-locks", "-C", str(p), "check-ignore", "-q", "--", name],
-                                  stderr=subprocess.DEVNULL)
+            proc = inspect_git(p,"check-ignore","-q","--",name,optional=True)
             if proc.returncode not in (0, 1):
                 raise ValueError("No se pudo comprobar si la ruta se ignora")
             state = "ignorado" if not proc.returncode else "no_rastreado"
@@ -165,6 +219,35 @@ def declared(code, output, command, state):
     return "otro"
 
 
+def observed_result(channel, code, text, root, command):
+    problem = failure(code, text)
+    try:
+        outcome, reported, engine, observation = json.loads(channel)
+        if (type(reported) is not int or reported != code or not isinstance(engine,str)
+                or not re.fullmatch(r"[\w.+-]+",engine)):
+            raise ValueError
+        if outcome in INCIDENTS | {"no_ejecutado"}:
+            return outcome,engine
+        if outcome not in ("aprobado","asercion_fallida"):
+            return problem,engine
+        if command.startswith("python -B "):
+            source=(root/command.split()[2]).read_bytes()
+            lines={n.lineno for n in ast.walk(ast.parse(source)) if isinstance(n,ast.Assert)}
+            if engine!="script" or type(observation) is not int or observation not in lines:
+                raise ValueError
+        else:
+            node=command.split()[3]
+            if not isinstance(observation,str) or observation.split("::")[0]!=node.split("::")[0]:
+                raise ValueError
+            if "::" in node and observation!=node:
+                raise ValueError
+        if (outcome,code) not in (("aprobado",0),("asercion_fallida",1)):
+            raise ValueError
+        return (problem if problem!="otro" else outcome),engine
+    except (ValueError,TypeError,SyntaxError,OSError):
+        return ("no_ejecutado" if problem=="otro" else problem),""
+
+
 def run(p, rev, t, timeout=60):
     entries = tree(p, rev, t["harness"] + t["fuentes"])
     for name in entries:
@@ -190,17 +273,8 @@ def run(p, rev, t, timeout=60):
                                   stdin=subprocess.DEVNULL, timeout=timeout)
             code = proc.returncode
             # La salida sin filtrar nunca se persiste.
-            text = (proc.stdout + b"\n" + proc.stderr).decode(errors="replace")
-            marker = re.search(r"\nMISAV_RESULT (\w+) ([\w.+-]+)\s*\Z", text)
-            detail = failure(code, text)
-            if marker:
-                outcome, engine = marker.groups()
-                if code == 0 and outcome == "aprobado":
-                    detail = "aprobado"
-                elif code == 1 and outcome == "asercion_fallida" and detail == "otro":
-                    detail = outcome
-                elif outcome in INCIDENTS | {"no_ejecutado"}:
-                    detail = outcome
+            detail, engine = observed_result(proc.stdout,code,proc.stderr.decode(errors="replace"),
+                                             root,t["comando"])
         except subprocess.TimeoutExpired:
             detail = "timeout"
         except OSError:

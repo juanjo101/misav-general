@@ -36,6 +36,9 @@ def case_result(test, gates):
         return STATES[2] if all(gates[g]["estado"] == "aprobado" for g in ("G1","G2")) else STATES[4]
     if test["estado"] == "no_ejecutado" or test["clase"] == "no_ejecutado":
         return STATES[3]
+    if (test["estado"]=="declarado_no_verificado" or test.get("estrategia")=="declarada"
+            or (test["estado"]=="cumple" and not test.get("ejecucion_verificada"))):
+        return STATES[4]
     if test["estado"] != "cumple":
         return STATES[1]
     if test["red_green_requerido"] and not test["red_green_verificado"]:
@@ -62,6 +65,22 @@ def assessment(control, gate, row, results):
             or not row or row["estado"] != "cumple"):
         return STATES[4]
     return STATES[0]
+
+
+def control_evidence(rows, refs, artifact, stage):
+    if not refs:
+        return None
+    ids=[item.strip() for item in refs.split(",")]
+    if (len(set(ids))!=len(ids) or artifact not in ids or
+            any(eid not in rows or rows[eid]["etapa"]!=stage or not rows[eid].get("archivo") for eid in ids)):
+        raise ValueError("Referencias de control incoherentes")
+    # manifest_index ya verificó cada ruta y SHA. Conservar la referencia principal
+    # sin ocultar un resultado negativo o no ejecutado de una copia adicional.
+    for state in ("no_cumple","bloqueado","no_ejecutado"):
+        for eid in ids:
+            if rows[eid]["estado"]==state:
+                return rows[eid]
+    return rows[artifact]
 
 
 def build(d, s, plan, matrix):
@@ -94,9 +113,7 @@ def build(d, s, plan, matrix):
     for key, title, artifact, gate in PRACTICES:
         control = ctl["controles"][key]
         ev = control["evidencia"]
-        row = rows.get(ev)
-        if ev and (ev != arts[artifact] or not row or row["etapa"] != "E"+artifact[1:]):
-            raise ValueError("Referencia de control incoherente")
+        row = control_evidence(rows,ev,arts[artifact],"E"+artifact[1:])
         relevant = [x for x in cases if key=="C06" or (key=="C07" and x["tipo"]=="seguridad")]
         results = [x["resultado"] for x in relevant]
         status = assessment(control,gates[gate],row,results)
@@ -203,7 +220,8 @@ def render(data, folder):
     except ImportError:
         return
     styles=getSampleStyleSheet()
-    heading=ParagraphStyle("entry",parent=styles["Heading3"],fontSize=10,leading=12,spaceBefore=6,spaceAfter=1)
+    heading=ParagraphStyle("entry",parent=styles["Heading3"],fontSize=10,leading=12,spaceBefore=6,spaceAfter=1,
+                           keepWithNext=True)
     body=ParagraphStyle("detail",parent=styles["BodyText"],fontSize=9,leading=12,spaceBefore=1)
     story=[Paragraph("MISAV · Acta de revisión",styles["Title"]),Paragraph(NOTICE,body)]
     for title, entries in sections(data):
