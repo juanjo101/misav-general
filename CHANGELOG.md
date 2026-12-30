@@ -29,3 +29,9 @@
 - Bloqueo de secuencia, riesgo R3, deriva de repositorio/reglas, manifiesto alterado y pasos sin evidencia.
 - Exportación interna borrador y resumen técnico de campos mínimos en JSON/HTML/PDF opcional, sin transmisión.
 - Pruebas sintéticas y limitaciones expresas; no autenticación, sandbox ni eficacia empírica.
+
+## Candidata sucesora — reconciliación E6 (rama de revisión)
+- Revisión de deriva de solo lectura, nueva revisión descendiente lineal y rutas exactas; autorización posterior vinculada a diff y alcance/riesgo.
+- Conserva gates y evidencia histórica, registra reconciliación E5/E6 y exige reejecución de todas las pruebas aplicables en nueva revisión.
+- Bloquea cambios sucios, reglas alteradas, merge, rechazo u omisión de autorización. Registra y bloquea mutación previa a G2 sin retroactividad.
+- Pruebas de regresión sintéticas; sin release ni validación científica.

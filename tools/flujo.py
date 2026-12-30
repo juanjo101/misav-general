@@ -57,10 +57,10 @@ def locate(p,c):
     return d,s
 def save(d,s):misav.write(d/"flujo.json",s)
 def next_step(s):return ORDER[s["paso"]] if s["paso"]<len(ORDER) else "EXPORTAR"
-def guard(p,d,s):
+def guard(p,d,s,allow_drift=False):
     cur=snapshot(p);step=next_step(s)
     if s.get("denegado"):raise ValueError("Gate denegado. Abrir revisión humana; no se reanuda automáticamente")
-    if step!="E5" and cur != s["snapshot"]:
+    if not allow_drift and step!="E5" and cur != s["snapshot"]:
         raise ValueError("Deriva del repositorio respecto al último estado autorizado")
     if s.get("plan_sha256"):load_plan(d,s)
     rows=ce.local_json(d,"evidencias.json",list)
@@ -73,15 +73,24 @@ def guard(p,d,s):
     if {r["id"] for r in rows}!={e["ev"] for e in events if e.get("ev")}:
         raise ValueError("Registros fuera del flujo o transacción incompleta: revisión humana")
     c=ce.local_json(d,"control-cambio.json",dict)
+    reopened=[e for e in events if e.get("resultado")=="reconciliacion_e6"]
+    latest_e5=reopened[-1]["ev"] if reopened else None
     for event in s["eventos"]:
         if event.get("resultado")=="avanzado":
             step0=event["paso"];eid=event["ev"]
             if not any(row["id"]==eid and row.get("archivo") for row in rows):
                 raise ValueError("Evidencia histórica ausente")
-            if step0.startswith("E") and c["artefactos"].get("A"+step0[1:])!=eid:
+            if step0.startswith("E") and c["artefactos"].get("A"+step0[1:])!=(latest_e5 if step0=="E5" and latest_e5 else eid):
                 raise ValueError("Referencia de etapa alterada")
             if step0.startswith("G") and (c["decisiones"][step0].get("evidencia")!=eid or c["decisiones"][step0].get("estado")!="aprobado"):
                 raise ValueError("Decisión histórica alterada")
+    if reopened:
+        if c["artefactos"].get("A5")!=latest_e5 or c["controles"]["C05"].get("evidencia")!=latest_e5:
+            raise ValueError("Referencia de reconciliación alterada")
+        for e in reopened:
+            matches=[r for r in rows if r["id"]==e["ev"] and r["etapa"]=="E5" and r["tipo"]=="reconciliacion-e6"]
+            if len(matches)!=1 or matches[0]["revision"]!=e.get("nueva"):
+                raise ValueError("Historial de reconciliación incoherente")
     return cur
 CATEGORIES=("funcional_normal","funcional_negativa","frontera","integracion","regresion","seguridad","datos","rendimiento","recuperacion")
 def validate_plan(value):
@@ -192,6 +201,61 @@ def stage(p,c,step,file,state,controls,command,ms,exitcode,exceptions=(),justifi
     misav.write(d/"control-cambio.json",cdata)
     s["snapshot"]=cur;append(d,s,step,"avanzado",row["id"])
     return status(p,c)
+def record_early_deviation(p,c,file,confirm):
+    if not confirm:raise ValueError("Confirmación de revisión humana requerida")
+    d,s=locate(p,c);cur=guard(p,d,s,allow_drift=True)
+    if next_step(s) not in ("E1","E2","G1","E3","E4","G2") or cur==s["snapshot"]:
+        raise ValueError("No consta deriva previa a G2 en este flujo; documentar incidente por separado")
+    stage0=next_step(s) if next_step(s).startswith("E") else GATE_STAGE[next_step(s)]
+    row=misav.register(p,c,stage0,"desviacion-mutacion-pre-g2","informativo",cur["head"],"local aislado","declaración revisada","rol ejecutor","no mutar antes de G2","deriva observada antes de registro G2; no convalidada",archivo=file,confirmed=True)
+    s["denegado"]=True;append(d,s,next_step(s),"desviacion_mutacion_pre_G2",row["id"])
+    return {"estado":"bloqueado","ev":row["id"],"accion":"Conservar el expediente; abrir nuevo ID enlazado y nueva revisión/permiso con baseline autorizado. No retroactivar G2."}
+
+def review_drift(p,c):
+    """Read-only; do not change the protected historical baseline."""
+    d,s=locate(p,c);cur=guard(p,d,s,allow_drift=True)
+    if next_step(s)!="E6":raise ValueError("Reconciliación solo en E6 antes del cierre técnico/G3")
+    if s["riesgo"] not in ("R1","R2"):raise ValueError("Riesgo fuera del flujo")
+    prev=s["snapshot"]
+    if cur["head"]==prev["head"]:raise ValueError("No hay revisión nueva; no se puede convalidar cambios sucios")
+    if cur["firma"]!=prev["firma"] or cur["reglas"]!=prev["reglas"]:
+        raise ValueError("Dirty/deriva de reglas: no reconciliar; preserve cambios ajenos")
+    subprocess.check_call(["git","-C",str(p),"merge-base","--is-ancestor",prev["head"],cur["head"]],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+    revs=git(p,"rev-list","--reverse","--ancestry-path",prev["head"]+".."+cur["head"]).decode().splitlines()
+    if not revs:raise ValueError("Sin commits nuevos")
+    paths=set()
+    for rev in revs:
+        parents=git(p,"rev-list","--parents","-n","1",rev).decode().split()
+        if len(parents)!=2:raise ValueError("Merge no permitido en reconciliación")
+        paths.update(os.fsdecode(x) for x in git(p,"diff-tree","--no-commit-id","--name-only","--no-renames","-r","-z",rev).split(b"\0") if x)
+    if not paths:raise ValueError("No hay rutas modificadas")
+    for path in paths:
+        if any(x in (".misav","AGENTS.md",".git","..") for x in Path(path).parts) or path.startswith("/") or (p/path).is_symlink():
+            raise ValueError("Ruta protegida o enlace; revisar en nuevo expediente")
+    diff=git(p,"diff","--binary",prev["head"],cur["head"])
+    return {"revision_anterior":prev["head"],"revision_nueva":cur["head"],"diff_sha256":hashlib.sha256(diff).hexdigest(),"rutas":sorted(paths),"commits":revs,"estado":"requiere_revision_y_autorizacion_humana","advertencia":"Cambio ya ocurrido; no implica permiso retroactivo. Toda prueba aplicable se repite en nueva revisión."}
+
+def reconcile(p,c,file,confirm,approved_paths):
+    if not confirm:raise ValueError("Se exige autorización humana específica para reconciliar")
+    d,s=locate(p,c)
+    info=review_drift(p,c)
+    if set(approved_paths)!=set(info["rutas"]) or len(approved_paths)!=len(set(approved_paths)):
+        raise ValueError("Rutas modificadas no coinciden con las autorizadas")
+    source=misav.source(p,file,True);approval=json.loads(source.read_text(encoding="utf8"))
+    fields=("revision_anterior","revision_nueva","diff_sha256","rutas")
+    if any(approval.get(k)!=info[k] for k in fields) or approval.get("decision")!="aprobado" or approval.get("alcance_y_riesgo_sin_cambio") is not True or not ce.filled(approval.get("motivo")) or not ce.filled(approval.get("rol")):
+        raise ValueError("Decisión no corresponde a diff/revisión/rutas o alcance/riesgo cambiado; nuevo expediente")
+    # Se documenta el hecho y una decisión posterior de continuación, jamás se retrodata.
+    cur=snapshot(p);previous=s["snapshot"];ctl=ce.local_json(d,"control-cambio.json",dict)
+    if cur["head"]!=info["revision_nueva"] or cur["firma"]!=previous["firma"] or cur["reglas"]!=previous["reglas"]:
+        raise ValueError("Deriva durante revisión; repetir diagnóstico")
+    row=misav.register(p,c,"E5","reconciliacion-e6","informativo",cur["head"],"local aislado","revisión posterior declarada","rol aprobador","revisión y alcance reconciliados", "desviación por nueva revisión; continuidad autorizada sin retroactividad",archivo=file,confirmed=True)
+    ctl["artefactos"]["A5"]=row["id"];ctl["controles"]["C05"].update(estado="cumplido",evidencia=row["id"])
+    for k in ("C06","C07"):ctl["controles"][k].update(estado="pendiente",evidencia="",justificacion="",aprobador="")
+    misav.write(d/"control-cambio.json",ctl)
+    s["snapshot"]=cur;s["eventos"].append({"paso":"E5","resultado":"reconciliacion_e6","ev":row["id"],"fecha":misav.now(),"anterior":info["revision_anterior"],"nueva":info["revision_nueva"],"diff_sha256":info["diff_sha256"]});save(d,s)
+    return {"estado":"reconciliado","paso":"E6","ev":row["id"],"revision":cur["head"],"accion":"Reejecutar TODAS las pruebas aplicables en la revisión nueva; no usar cobertura previa. G1/G2 históricos conservados."}
+
 def test_event(p,c,file,command,ms,exitcode,test_id,result_state,observed):
     d,s=locate(p,c);cur=guard(p,d,s);step=next_step(s)
     if not command.strip() or ms<0:raise ValueError("Comando y duración de prueba reales requeridos")
@@ -256,7 +320,7 @@ def export(p,c):
     else:misav.write(internal,full_matrix)
     # Allowlist only categorical fields. No objective, command, outputs, names,
     # filenames, hashes, revisions, timestamps, raw evidence, or free text.
-    summary={"tipo":"prueba_tecnica_formativa_no_investigacion","version_flujo":VERSION,"version_marco":misav.VERSION,"perfil":s["riesgo"],"modo":s["modo"],"estado":"borrador_para_revision_manual","etapas":[{"etapa":k,"estado":"registrada","ev":v} for k,v in ctl["artefactos"].items()],"controles":[{"id":k,"estado":v["estado"]} for k,v in ctl["controles"].items()],"decisiones":[{"gate":k,"estado":v["estado"]} for k,v in ctl["decisiones"].items()],"evidencias":[{"id":r["id"],"etapa":r["etapa"],"estado":r["estado"],"duracion_ms":r["duracion_ms"],"codigo_salida":r["codigo_salida"]} for r in rows],"numero_gates_aprobados_declarados":5,"intervenciones_humanas_reales":"no_medidas","tiempo_activo_ms":None,"eventos_flujo":len(s["eventos"]),"desviaciones_registradas":sum(e["resultado"].startswith("desviacion") for e in s["eventos"]),"matriz_verificacion":plan_status(d,s,s["snapshot"]["head"]),"cobertura_no_aplica_justificacion":"Las exclusiones y sus motivos concretos se conservan en la matriz interna; revisar antes de compartir.","pruebas_ejecutadas":[{"id":r["id"],"etapa":r["etapa"],"estado":r["estado"],"duracion_ms":r["duracion_ms"],"codigo_salida":r["codigo_salida"]} for r in rows if r["tipo"]=="resultado-prueba"],"elapsed_seconds":int((datetime.fromisoformat(s["eventos"][-1]["fecha"])-datetime.fromisoformat(s["inicio"])).total_seconds()),"mejoras_propuestas":(["Revisar las causas de las etapas no avanzadas y mejorar criterios/plantillas antes de repetir."] if any(e["resultado"]=="no_avanzado" for e in s["eventos"]) else ["Revisar carga documental y claridad de los puntos de decisión con el usuario; no hay medición de esfuerzo activo."]),"limite":"No prueba identidad, autoridad, verdad, eficacia o anonimato; revisar antes de compartir. Sin transmisión automática."}
+    summary={"tipo":"prueba_tecnica_formativa_no_investigacion","version_flujo":VERSION,"version_marco":misav.VERSION,"perfil":s["riesgo"],"modo":s["modo"],"estado":"borrador_para_revision_manual","etapas":[{"etapa":k,"estado":"registrada","ev":v} for k,v in ctl["artefactos"].items()],"controles":[{"id":k,"estado":v["estado"]} for k,v in ctl["controles"].items()],"decisiones":[{"gate":k,"estado":v["estado"]} for k,v in ctl["decisiones"].items()],"evidencias":[{"id":r["id"],"etapa":r["etapa"],"estado":r["estado"],"duracion_ms":r["duracion_ms"],"codigo_salida":r["codigo_salida"]} for r in rows],"numero_gates_aprobados_declarados":5,"intervenciones_humanas_reales":"no_medidas","tiempo_activo_ms":None,"eventos_flujo":len(s["eventos"]),"desviaciones_registradas":sum(e["resultado"].startswith("desviacion") or e["resultado"]=="reconciliacion_e6" for e in s["eventos"]),"matriz_verificacion":plan_status(d,s,s["snapshot"]["head"]),"cobertura_no_aplica_justificacion":"Las exclusiones y sus motivos concretos se conservan en la matriz interna; revisar antes de compartir.","pruebas_ejecutadas":[{"id":r["id"],"etapa":r["etapa"],"estado":r["estado"],"duracion_ms":r["duracion_ms"],"codigo_salida":r["codigo_salida"]} for r in rows if r["tipo"]=="resultado-prueba"],"elapsed_seconds":int((datetime.fromisoformat(s["eventos"][-1]["fecha"])-datetime.fromisoformat(s["inicio"])).total_seconds()),"mejoras_propuestas":(["Revisar las causas de las etapas no avanzadas y mejorar criterios/plantillas antes de repetir."] if any(e["resultado"]=="no_avanzado" for e in s["eventos"]) else ["Revisar carga documental y claridad de los puntos de decisión con el usuario; no hay medición de esfuerzo activo."]),"limite":"No prueba identidad, autoridad, verdad, eficacia o anonimato; revisar antes de compartir. Sin transmisión automática."}
     out=d/"exportacion";out.mkdir(exist_ok=True)
     if out.is_symlink():raise ValueError("Exportación no puede ser enlace")
     j=out/"resumen-tecnico.json";h=out/"resumen-tecnico.html";pdf=out/"resumen-tecnico.pdf"
@@ -298,7 +362,7 @@ def export(p,c):
 def main():
     a=argparse.ArgumentParser(description=__doc__)
     sub=a.add_subparsers(dest="cmd",required=True)
-    for name in ("diagnostico","iniciar","siguiente","registrar","prueba","decision","exportar"):
+    for name in ("diagnostico","iniciar","siguiente","registrar","prueba","decision","exportar","revisar-deriva","reconciliar-e6","registrar-desviacion-g2"):
         p=sub.add_parser(name);p.add_argument("--proyecto",type=Path,required=True)
         if name!="diagnostico":p.add_argument("--cambio",required=True)
         if name=="iniciar":
@@ -307,6 +371,10 @@ def main():
             p.add_argument("--etapa",required=True);p.add_argument("--archivo",required=True);p.add_argument("--estado",required=True);p.add_argument("--controles",nargs="*",default=[]);p.add_argument("--plan");p.add_argument("--excepciones",nargs="*",default=[]);p.add_argument("--justificacion",default="");p.add_argument("--comando",default="");p.add_argument("--duracion-ms",type=int);p.add_argument("--codigo-salida",type=int);p.add_argument("--confirmar-sanitizado",action="store_true")
         if name=="prueba":
             p.add_argument("--archivo",required=True);p.add_argument("--id-prueba",required=True);p.add_argument("--estado",choices=["cumple","no_cumple"],required=True);p.add_argument("--observado",required=True);p.add_argument("--comando",required=True);p.add_argument("--duracion-ms",type=int,required=True);p.add_argument("--codigo-salida",type=int,required=True);p.add_argument("--confirmar-sanitizado",action="store_true")
+        if name=="registrar-desviacion-g2":
+            p.add_argument("--archivo",required=True);p.add_argument("--confirmar-humano",action="store_true")
+        if name=="reconciliar-e6":
+            p.add_argument("--archivo",required=True);p.add_argument("--ruta",action="append",required=True);p.add_argument("--confirmar-humano",action="store_true")
         if name=="decision":
             p.add_argument("--gate",required=True);p.add_argument("--estado",required=True);p.add_argument("--archivo",required=True);p.add_argument("--rol",required=True);p.add_argument("--confirmar-humano",action="store_true")
     o=a.parse_args();p=o.proyecto.resolve()
@@ -322,6 +390,9 @@ def main():
         elif o.cmd=="prueba":
             if not o.confirmar_sanitizado:raise ValueError("Revisión/saneamiento previo obligatorio")
             r=test_event(p,o.cambio,o.archivo,o.comando,o.duracion_ms,o.codigo_salida,o.id_prueba,o.estado,o.observado)
+        elif o.cmd=="registrar-desviacion-g2":r=record_early_deviation(p,o.cambio,o.archivo,o.confirmar_humano)
+        elif o.cmd=="revisar-deriva":r=review_drift(p,o.cambio)
+        elif o.cmd=="reconciliar-e6":r=reconcile(p,o.cambio,o.archivo,o.confirmar_humano,o.ruta)
         elif o.cmd=="decision":r=gate(p,o.cambio,o.gate,o.estado,o.archivo,o.rol,o.confirmar_humano)
         else:r=export(p,o.cambio)
         print(json.dumps(r,ensure_ascii=False,indent=2));return 1 if r.get("estado","").startswith(("bloqueado","no_avanzado")) else 0
