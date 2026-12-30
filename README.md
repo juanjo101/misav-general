@@ -4,17 +4,57 @@ Autor: Juan José Díaz Nerio · Diciembre de 2026 · Versión de trabajo para a
 
 Recursos de referencia derivados del libro *Más allá del Prompt*. El marco no es una norma oficial, certificación ni demostración de eficacia. El autor definirá los términos de distribución antes de publicar o comercializar el repositorio.
 
+## Inicio rápido — prueba técnica con un agente de IA
+
+> **Versión fijada para esta prueba técnica:** candidata MISAV General 1.1, revisión `89cd57fae3aea74d60a4a186fb310bc307693481`. Consulte [la página oficial de MISAV](https://juanjosediaznerio.com/misav). La rama principal es informativa: **no ejecute el kit de `main` para el piloto**. La inscripción científica permanece cerrada.
+
+### 1. Abra su proyecto en el agente
+
+Sirve tanto para proyectos existentes como nuevos. Use CodeBridge, Codex, Gemini u otro asistente con acceso permitido al código, desde un clon o entorno local aislado, con datos sintéticos. Seleccione un modelo autorizado, sin acceso a producción.
+
+### 2. Copie y pegue este prompt de arranque completo
+
+```text
+Actúa como asistente de ingeniería de software bajo el marco MISAV General 1.1. Vamos a preparar una prueba técnica de adopción en el proyecto abierto, no un estudio con participantes.
+
+A. Identifica la raíz del proyecto y confirma que es una copia autorizada y aislada; si no puedes verificarlo, detente. Descarga el kit en una carpeta hermana independiente, nunca dentro de producción. Si ya existe un clon del kit, verifica su revisión sin sobrescribirlo.
+
+git clone --branch candidate/pilot-hardening-8b915cf --single-branch https://github.com/juanjo101/misav-general.git misav-general
+git -C misav-general switch --detach HEAD
+git -C misav-general rev-parse HEAD
+
+La revisión debe ser exactamente 89cd57fae3aea74d60a4a186fb310bc307693481. Si difiere, detente y consulta al responsable. No uses main ni cambies la revisión durante la prueba.
+
+B. Lee el README del kit, el marco de referencia en docs/, plantillas/AGENTS.example.md, prompts/01-configuracion-asistida.md y piloto-tecnico/README.md. Lee y aplica las instrucciones completas de piloto-tecnico/PROMPT_AGENTE.md en esa revisión; sustituye [RUTA_KIT] por la ubicación real del kit.
+
+C. Realiza un diagnóstico de solo lectura del proyecto: raíz, rama, revisión y estado Git, AGENTS.md, documentación de arquitectura y avance, pruebas disponibles, reglas existentes y continuidad entre agentes. Si es nuevo, registra su estado inicial. Documenta la línea base, brechas y controles ya existentes sin acceder a archivos .env, credenciales, datos reales ni configuraciones privadas.
+
+D. Propón una mejora pequeña R1/R2, criterios de aceptación, controles C01–C10, pruebas positivas, negativas y de regresión, evidencia verificable, permisos, recuperación y las etapas E1–E8 con decisiones G1–G5. Conserva los AGENTS.md existentes. Si .misav ya existe, no reinicialices ni sobrescribas.
+
+E. Presenta diagnóstico, brechas, alcance y plan de adopción. ESPERA mi aprobación explícita antes de inicializar .misav, modificar código o ejecutar pruebas del proyecto. No realices push, merge, despliegues, migraciones productivas, borrados de bases de datos o volúmenes ni cambios remotos. Usa solo datos sintéticos, credenciales de prueba y servicios autorizados. No inventes evidencia, aprobación, firma ni resultados.
+
+Tras la autorización, sigue el procedimiento completo del prompt fijado en el kit, captura evidencias reales, actualiza continuidad y genera el informe para revisión, descarga y envío manual. No hagas telemetría ni envíes datos automáticamente. No recolectes F0–F7 para investigación formal. Si falta una condición, registra el bloqueo.
+```
+
+### 3. Revise el diagnóstico antes de autorizar
+
+El agente debe detenerse para obtener su aprobación antes de instalar el marco o modificar el proyecto. La prueba técnica puede aplicarse en varias sesiones; no se requiere enviar código ni evidencias internas.
+
+- [Guía de adopción fijada](https://github.com/juanjo101/misav-general/blob/89cd57fae3aea74d60a4a186fb310bc307693481/piloto-tecnico/README.md).
+- [Prompt operativo completo](https://github.com/juanjo101/misav-general/blob/89cd57fae3aea74d60a4a186fb310bc307693481/piloto-tecnico/PROMPT_AGENTE.md).
+- [Lista de verificación y cierre](https://github.com/juanjo101/misav-general/blob/89cd57fae3aea74d60a4a186fb310bc307693481/piloto-tecnico/CHECKLIST_Y_CIERRE.md).
+- [Resultados técnicos y límites](https://github.com/juanjo101/misav-general/blob/89cd57fae3aea74d60a4a186fb310bc307693481/piloto-tecnico/RESULTADO_PREVALIDACION.md).
+
+La ficha local `piloto-tecnico/INFORME_TECNICO.html` permite revisar, descargar JSON y guardar PDF al imprimir. No es un formulario de investigación ni una certificación.
+
 ## Evaluación científica y acceso al piloto
-MISAV General es la edición de referencia para el estudio. Este repositorio contiene una versión de trabajo; el lanzamiento oficial acompañará el artículo científico. General contiene el núcleo completo, no exige adquirir MISAV Pro y deberá congelarse en una revisión identificable antes del pilotaje. La documentación en [estudio/](estudio/README.md) reúne protocolo, instrumentos F1–F7, información de participación y un borrador de consentimiento. El acceso al paquete de pilotaje estará sujeto a inscripción voluntaria y consentimiento informado; cada participante aportará los instrumentos que le correspondan, con derecho a omitir respuestas o retirarse sin penalización. El acceso al kit general no se condicionará a participar. **Inscripciones y recolección no activadas:** faltan las autorizaciones y condiciones indicadas en [el control de activación](estudio/ACTIVACION.md). No se recibirán datos de investigación en este repositorio.
+MISAV General es la edición de referencia para el estudio. Este repositorio contiene una versión de trabajo; el lanzamiento oficial acompañará el artículo científico. General contiene el núcleo completo, no exige adquirir MISAV Pro y deberá congelarse en una revisión identificable antes del pilotaje. La documentación en [estudio/](estudio/README.md) reúne protocolo, instrumentos de investigación (F0–F7 en la [candidata 0.2](https://github.com/juanjo101/misav-general/blob/89cd57fae3aea74d60a4a186fb310bc307693481/estudio/README.md)), información de participación y un borrador de consentimiento. El acceso al paquete de pilotaje estará sujeto a inscripción voluntaria y consentimiento informado; cada participante aportará los instrumentos que le correspondan, con derecho a omitir respuestas o retirarse sin penalización. El acceso al kit general no se condicionará a participar. **Inscripciones y recolección no activadas:** faltan las autorizaciones y condiciones indicadas en [el control de activación](estudio/ACTIVACION.md). No se recibirán datos de investigación en este repositorio.
 
 ## Reportar errores e incidentes
 Utiliza [los formularios de GitHub Issues](https://github.com/juanjo101/misav-general/issues/new/choose) para errores reproducibles, incidentes operativos no sensibles y mejoras del kit. Para incidencias de tus proyectos, utiliza la [plantilla local y proceso de seguimiento](CONTRIBUTING.md). No publiques datos del estudio o de organizaciones ni vulnerabilidades; consulta la [política de seguridad](SECURITY.md).
 
-## Prueba técnica inicial de adopción
-
-Si vas a implementar MISAV General en un proyecto existente, comienza por la [guía de prueba técnica](piloto-tecnico/README.md), el [prompt para configurar el agente](piloto-tecnico/PROMPT_AGENTE.md), la [lista de verificación](piloto-tecnico/CHECKLIST_Y_CIERRE.md) y la ficha de cierre local. Clona o descarga una revisión identificable del repositorio y trabaja exclusivamente en una copia autorizada y aislada. La ficha HTML permite revisar y obtener PDF/JSON para remisión voluntaria por correo desde el dispositivo del participante; no realiza telemetría ni envíos automáticos. Esta prueba técnica no es el estudio científico, que permanece sin activar.
-
-## Comenzar
+## Comenzar con el kit
+**Para el piloto, las instrucciones siguientes se consultan y ejecutan desde el clon fijado de la candidata, no desde main.**
 1. Leer [el documento independiente MISAV 1.1](docs/MISAV_Marco_de_Referencia_v1_1.pdf).
 2. Descomprimir este kit en una ubicación autorizada. Python 3.10 o superior. HTML y registro funcionan con la biblioteca estándar; PDF requiere opcionalmente `pip install -r requirements-pdf.txt` en un entorno virtual autorizado.
 3. Inicializar un proyecto con `python tools/misav.py init --proyecto /ruta/del/proyecto`.
