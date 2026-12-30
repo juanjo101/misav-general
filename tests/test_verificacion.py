@@ -158,6 +158,17 @@ class Local(unittest.TestCase):
         self.stage("E8")
         result=self.gate("G5")
         self.assertFalse(result["transmision"])
+        folder=Path(result["acta_practicas"]["carpeta"])
+        acta=misav.read(folder/"acta.json")
+        self.assertEqual(len(acta["practicas"]),11)
+        self.assertEqual(acta["trazabilidad"][0]["resultado"],"conforme")
+        self.assertEqual(acta["trazabilidad"][1]["resultado"],"no aplica justificado")
+        self.assertEqual(acta["trazabilidad"][0]["revision"],acta["revision"])
+        self.assertTrue(all(misav.digest(self.folder/r["archivo"])==r["sha256"] for r in acta["referencias"]))
+        self.assertIn("Firma del responsable",(folder/"acta.md").read_text(encoding="utf8"))
+        self.assertIn("../../evidencias/",(folder/"acta.html").read_text(encoding="utf8"))
+        if result["pdf"]:
+            self.assertTrue((folder/"acta.pdf").read_bytes().startswith(b"%PDF"))
         self.assertIn("red_historicos",Path(result["html"]).read_text(encoding="utf8"))
         if result["pdf"]:
             self.assertTrue(Path(result["pdf"]).read_bytes().startswith(b"%PDF"))
@@ -234,6 +245,26 @@ class Local(unittest.TestCase):
         data=self.finish()
         self.assertEqual((data["total_incidentes"],data["ejecuciones_previas"],data["ejecuciones_actuales"]),(1,2,1))
         self.assertFalse(data["matriz_verificacion"][0]["red_green_verificado"])
+        candidate=self.command("revisar-estudio")
+        self.assertFalse((self.folder/"agregado-estudio.json").exists())
+        doc=self.folder/"artefactos/estudio.json"
+        args=["preparar-estudio","--archivo",doc]
+        receipt=dict(decision="aprobado",rol="simulado",motivo="datos sintéticos",
+                     revision_humana=candidate["revision_humana"])
+        misav.write(doc,receipt)
+        self.command(*args,code=1)
+        misav.write(doc,{**receipt,"revision_humana":{}})
+        self.command(*args,"--confirmar-humano",code=1)
+        misav.write(doc,receipt)
+        export=self.command(*args,"--confirmar-humano")
+        self.assertFalse(export["transmision"])
+        aggregate=misav.read(Path(export["archivo"]))
+        self.assertEqual(aggregate,candidate["resumen"])
+        self.assertEqual(set(aggregate),{"practicas","casos","tipo"})
+        self.command(*args,"--confirmar-humano",code=1)
+        ref=self.folder/"evidencias/EV-0001.txt"
+        ref.write_bytes(b"tampered")
+        self.command("practicas",code=1)
 
     def test_wrong_plan_requires_new_gates(self):
         (self.p/"case.py").write_text("import sys\nsys.exit(2)\n",encoding="utf8")

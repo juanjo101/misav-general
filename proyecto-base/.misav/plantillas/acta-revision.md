@@ -2,6 +2,7 @@
 **Cambio:** ___  **Revisión documental:** ___  **Versión marco:** ___  
 **Alcance y revisión de software:** ___  **Entorno:** ___
 **Evidencias y criterios examinados:** ___ (IDs EV, no contenidos sensibles)
+**Trazabilidad:** adjuntar el acta interna generada por `flujo.py practicas` si existe. Confirmar requisito, diseño o ADR, commit, pruebas, controles, decisión y resultado contra las referencias EV y SHA-256. Documentar excepciones y pendientes sin volver a transcribir la matriz.
 **Pendientes y riesgos residuales:** ___
 **Decisión:** aprobar / devolver / posponer / rechazar  
 **Motivo y condiciones:** ___

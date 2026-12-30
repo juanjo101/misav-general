@@ -24,6 +24,10 @@ El [procedimiento de verificación](docs/VERIFICACION_LOCAL.md) incluye los camp
 
 Plataformas objetivo del kit y del coordinador CLI: Windows nativo, Linux (incluido WSL) y macOS con Git en PATH y CPython 3.10–3.14. Use el intérprete de su entorno en lugar de `python` si se llama de otro modo. Para WSL use Git, Python y una copia local dentro de la misma distribución. No comparta el directorio activo entre sistemas. La [matriz de CI](.github/workflows/validacion.yml) ejecuta pruebas con y sin extras en los tres sistemas hospedados. WSL necesita una comprobación separada. Definir la matriz no acredita sus resultados.
 
+## Documentar y presentar buenas prácticas
+
+Use `python tools/flujo.py practicas --proyecto proyecto --cambio CH-B` para generar una revisión local a partir del expediente, incluso si hay pendientes. G5 genera automáticamente el acta y devuelve su carpeta en `acta_practicas`. El HTML enlaza las copias EV. El JSON y Markdown conservan la fuente y el PDF opcional permite imprimir y firmar. Cada revisión conserva sus huellas y las excepciones con motivo y aprobación. Revise el contenido antes de presentar conformidad. La [guía del acta y del agregado para estudio](docs/ACTA_PRACTICAS.md) explica qué demuestra el informe y qué exige revisión humana.
+
 ## Comenzar
 1. Leer [el documento independiente MISAV 1.1](docs/MISAV_Marco_de_Referencia_v1_1.pdf).
 2. Descomprimir este kit en una ubicación autorizada. Python 3.10 o superior. HTML y registro funcionan con la biblioteca estándar; PDF requiere opcionalmente `pip install -r requirements-pdf.txt` en un entorno virtual autorizado.

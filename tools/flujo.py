@@ -3,6 +3,10 @@ no despliega, no envía datos. Las decisiones provienen de una aprobación human
 import argparse, hashlib, html, json, os, re, subprocess, sys
 from contextlib import nullcontext
 import tempfile
+if __package__:
+    from . import practicas
+else:
+    import practicas
 from datetime import datetime, timezone
 from pathlib import Path
 try:
@@ -370,6 +374,23 @@ def gate(p,c,step,decision,file,role,confirm):
     append(d,s,step,"avanzado",row["id"])
     if step=="G5":return export(p,c)
     return describe(d,s,cur,next_step(s))
+def practice_data(d,s):
+    plan=load_plan(d,s) if s.get("plan_sha256") else {"requisitos":[],"pruebas":[]}
+    matrix=plan_status(d,s,s["snapshot"]["head"]) if plan["pruebas"] else []
+    return practicas.build(d,s,plan,matrix)
+
+def practice_report(p,c,action,file=None,confirm=False):
+    d,s=locate(p,c)
+    cur=guard(p,d,s)
+    if cur!=s["snapshot"]:
+        raise ValueError("Registrar la revisión antes de presentar el informe")
+    if action=="practicas":
+        return practicas.issue(d,practice_data(d,s))
+    if next_step(s)!="EXPORTAR" or ce.check_linked(d/"control-cambio.json"):
+        raise ValueError("Agregado solo después de G5 y verificación documental")
+    require_coverage(d,s,cur["head"])
+    return practicas.study(d,practice_data(d,s),file,confirm)
+
 def export(p,c):
     d,s=locate(p,c);guard(p,d,s)
     if next_step(s)!="EXPORTAR":raise ValueError("No se exporta cierre antes de G5")
@@ -474,7 +495,8 @@ def export(p,c):
             story=[Paragraph(html.escape(a)+": "+html.escape(b),styles["BodyText"]) for a,b in lines()]
             SimpleDocTemplate(str(pdf),title="MISAV resumen técnico").build(story);pdf_state="disponible"
     misav.write(manifest,{f.name:ce.digest(f) for f in (j,h,pdf) if f.is_file()})
-    return {"estado":"exportado_borrador","json":str(j),"html":str(h),"pdf":str(pdf) if pdf_state=="disponible" else None,"pdf_estado":pdf_state,"transmision":False}
+    report=practicas.issue(d,practice_data(d,s))
+    return {"estado":"exportado_borrador","json":str(j),"html":str(h),"pdf":str(pdf) if pdf_state=="disponible" else None,"pdf_estado":pdf_state,"transmision":False,"acta_practicas":report}
 def criterion(plan, case):
     return next(q["criterio"] for q in plan["requisitos"] if q["id"]==case["requisito"])
 
@@ -680,7 +702,7 @@ def link(p,c,origin,eid,test_id,file=None,confirm=False):
 def main():
     a=argparse.ArgumentParser(description=__doc__)
     sub=a.add_subparsers(dest="cmd",required=True)
-    for name in ("diagnostico","iniciar","siguiente","registrar","prueba","decision","exportar","revisar-deriva","reconciliar-e6","registrar-desviacion-g2","preflight","ejecutar","revisar-red","vincular-red"):
+    for name in ("diagnostico","iniciar","siguiente","registrar","prueba","decision","exportar","revisar-deriva","reconciliar-e6","registrar-desviacion-g2","preflight","ejecutar","revisar-red","vincular-red","practicas","revisar-estudio","preparar-estudio"):
         p=sub.add_parser(name);p.add_argument("--proyecto",type=Path,required=True)
         if name!="diagnostico":p.add_argument("--cambio",required=name!="preflight")
         if name=="preflight":p.add_argument("--ruta",action="append",default=[])
@@ -692,7 +714,7 @@ def main():
             p.add_argument("--origen",required=True)
             p.add_argument("--ev",required=True)
             p.add_argument("--id-prueba",required=True)
-        if name=="vincular-red":
+        if name in ("vincular-red","preparar-estudio"):
             p.add_argument("--archivo",required=True)
             p.add_argument("--confirmar-humano",action="store_true")
         if name=="iniciar":
@@ -711,14 +733,16 @@ def main():
             p.add_argument("--gate",required=True);p.add_argument("--estado",required=True);p.add_argument("--archivo",required=True);p.add_argument("--rol",required=True);p.add_argument("--confirmar-humano",action="store_true")
     o=a.parse_args();p=o.proyecto.resolve()
     try:
-        serial=o.cmd in ("decision","ejecutar","registrar","prueba","vincular-red","reconciliar-e6","registrar-desviacion-g2","exportar")
+        serial=o.cmd in ("decision","ejecutar","registrar","prueba","vincular-red","reconciliar-e6","registrar-desviacion-g2","exportar","practicas","preparar-estudio")
         with misav.lock(v.ordinary(p,".misav/expedientes")) if serial else nullcontext():
             return dispatch(o,p)
     except (ValueError,OSError,KeyError,TypeError,AttributeError,StopIteration,subprocess.CalledProcessError) as e:
         print("BLOQUEADO:",e,file=sys.stderr);return 1
 
 def dispatch(o,p):
-    if o.cmd=="preflight":
+    if o.cmd in ("practicas","revisar-estudio","preparar-estudio"):
+        r=practice_report(p,o.cambio,o.cmd,getattr(o,"archivo",None),getattr(o,"confirmar_humano",False))
+    elif o.cmd=="preflight":
         revision=None
         if o.cambio:
             d,s=locate(p,o.cambio)
