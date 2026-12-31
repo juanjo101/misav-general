@@ -1,0 +1,1 @@
+CREATE TABLE IF NOT EXISTS demo_submissions (id TEXT PRIMARY KEY, instrument TEXT NOT NULL, logical_key TEXT NOT NULL UNIQUE, schema_version TEXT NOT NULL, received_at TEXT NOT NULL, payload TEXT NOT NULL, CHECK (instrument IN ('F0','F1','F2','F3','F4','F5','F6','F7')));

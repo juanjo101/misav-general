@@ -1,0 +1,1 @@
+CREATE TABLE IF NOT EXISTS demo_codes (code TEXT PRIMARY KEY, field TEXT NOT NULL, created_at TEXT NOT NULL);
