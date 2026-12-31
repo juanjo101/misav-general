@@ -1,0 +1,1 @@
+CREATE TABLE IF NOT EXISTS demo_packets (packet_id TEXT PRIMARY KEY, received_at TEXT NOT NULL, mode TEXT NOT NULL CHECK (mode='SINTETICO'), payload TEXT NOT NULL);

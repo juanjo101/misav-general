@@ -35,3 +35,15 @@ const output=await (await call('/api/export.json')).json();check(output.records.
 for(const id of Object.keys(sc)){const csv=await call('/api/export.csv?instrument='+id);check(csv.status,200,id+' CSV exported');assert((await csv.text()).includes('SINTETICO'))}
 check((await call('/api/summary','GET',undefined,false)).status,401,'no anonymous data access');
 console.log('Total assertions:',testCount);
+const demoPacket={format:'misav-demo-project-v1',mode:'SINTETICO',project:'VM Inventory (repositorio público)',revision:'64613fed0b131cf76f80db93a50c99bcfb7530d8',runtime:'Linux / Python 3.12',command:'python -m unittest -v',total:16,passed:16,failed:0,skipped:0,elapsed_ms:1000,observed_at:'2026-12-31T00:00:00Z',log_sha256:'a'.repeat(64),criteria:{T01:'P',T02:'P',T03:'P',T04:'P',T05:'P',T06:'NE',T07:'P',T08:'NE'}};
+const signedDemo=(packet,confirm,key)=>worker.fetch(new Request('https://staging.test/api/demo/receive',{method:'POST',headers:{'content-type':'application/json',...(key?{'x-misav-demo-key':key}:{})},body:JSON.stringify({packet,confirm})}),{DB,MISAV_DEMO_INGEST_KEY:'fake-lab-only-secret'});
+check((await signedDemo(demoPacket,true,'wrong')).status,401,'automation cannot access without dedicated secret');
+check((await signedDemo(demoPacket,false,'fake-lab-only-secret')).status,400,'review confirmation mandatory');
+check((await signedDemo({...demoPacket,source:'forbidden'},true,'fake-lab-only-secret')).status,400,'unapproved fields rejected');
+check((await signedDemo({...demoPacket,total:17},true,'fake-lab-only-secret')).status,400,'inconsistent aggregate rejected');
+const received=await signedDemo(demoPacket,true,'fake-lab-only-secret');const receipt=await received.json();check(received.status,201,'reviewed demo packet accepted atomically: '+(receipt.error||'OK'));check(receipt.instruments.length,8,'eight linked synthetic instruments');
+check((await signedDemo(demoPacket,true,'fake-lab-only-secret')).status,409,'same package not duplicated');
+const all=await (await call('/api/export.json')).json();check(all.records.length,16,'original responses preserved plus demo');check(all.project_packets.length,1,'one persisted packet exported');check(all.project_packets[0].packet.total,16,'received real count preserved');
+const f1=all.records.filter(x=>x.instrument==='F1').find(x=>x.respuestas?.evidencia?.includes('paquete'));assert(f1.respuestas.humano_total===null);
+const f3=all.records.filter(x=>x.instrument==='F3').find(x=>x.respuestas?.T06_estado==='NE');assert(f3.respuestas.T08_evidencia==='0');
+console.log('Total assertions after demo:',testCount);
