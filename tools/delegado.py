@@ -64,6 +64,11 @@ def inventory(p, plan, head):
             not all(ce.filled(inv.get(k)) for k in ("arquitectura", "funcionalidades", "diagnostico"))):
         raise ValueError("Solo proyecto existente con diagnóstico, arquitectura y funcionalidades")
     cases = applicable(plan)
+    for t in cases:
+        if t.get("adaptador")==v.adaptadores.EXTERNAL:
+            raise ValueError("Un informe externo no puede cerrar el piloto delegado")
+        if "adaptador" in t and v.fingerprint(v.adaptadores.resolve(p,t["adaptador"],v)[1])!=t["runtime_sha256"]:
+            raise ValueError("Runtime del adaptador distinto del plan")
     if "configuraciones" in plan or "workflows" in plan:
         raise ValueError("Los flujos CI requieren revisión independiente. Use piloto-diagnostico --workflow")
     sources = {n for t in cases for n in t["fuentes"]}
@@ -97,7 +102,7 @@ def inventory(p, plan, head):
     if created:
         verify_index(p,paths)
     for n in existing:
-        if (not entries[n] or Path(n).suffix.lower() not in {".py", ".js", ".ts", ".java", ".go", ".rs"}
+        if (not entries[n] or Path(n).suffix.lower() not in {".py", ".js", ".jsx", ".tsx", ".mjs", ".cjs", ".ts", ".java", ".go", ".rs"}
                 or not v.git(p, "cat-file", "blob", entries[n]).strip()):
             raise ValueError("Baseline sin código existente válido. Use el flujo tradicional")
     if any(not entries[n] for n in harness - new) or any(entries[n] for n in new | recovery):
@@ -322,7 +327,7 @@ def run_cases(f, p, d, s, a, tests):
             checked(f,d,s["cambio"])
             s["diagnosticos"].append({**result, "fase":phase, "revision":rev, "prueba_id":t["id"],
                                       "fecha":m.now(), "comando":t["comando"],
-                                      "operacion":"coleccion" if t["comando"].startswith("python -m") else "importacion"})
+                                      "operacion":"contrato_estatico" if "adaptador" in t else "coleccion" if t["comando"].startswith("python -m") else "importacion"})
             persist(d,s)
             if inspect(f,p,d,s,a) != s["snapshot"]:
                 raise ValueError("Deriva durante el diagnóstico. Conservar el incidente")
@@ -442,8 +447,10 @@ def batch(f, p, d, s, a, cur, reviewed):
             red = next(e for e in s["eventos"] if e.get("fase")=="harness" and e["prueba_id"]==t["id"])
             if red["ambiente"]!=final["ambiente"] or red["harness"]!=final["harness"]:
                 raise ValueError("El caso final no corresponde al harness y entorno del RED autorizado")
-        if (evidence.get("preflight") is not False or evidence.get("cantidad_observada")!=1
-                or evidence["runtime"] != a["preflight_estatico"]["entorno"]
+        runtime_ok = (v.fingerprint(evidence["runtime"])==t["runtime_sha256"]
+                      if "adaptador" in t else evidence["runtime"]==a["preflight_estatico"]["entorno"])
+        if (evidence.get("preflight") is not False or evidence.get("cantidad_observada")!=v.adaptadores.expected(t)
+                or not runtime_ok
                 or evidence["objetos"]!=v.tree(p,rev,t["harness"]+t["fuentes"])
                 or evidence.get("ausencias_previstas")
                 or not any(x["clase"]=="preparado" and x["fase"]=="final" and x["revision"]==rev

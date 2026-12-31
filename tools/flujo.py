@@ -181,7 +181,19 @@ def structured_green(d,s,plan,t,event,row,revision):
               "comando":t["comando"],"caso_sha256":v.fingerprint(t),"plan_sha256":s["plan_sha256"],
               "ambiente":event["ambiente"]}
     objects=data.get("objetos",{})
-    return (not data.get("preflight") and data.get("cantidad_observada",1)==1
+    if "adaptador" in t:
+        if (t["adaptador"] == v.adaptadores.EXTERNAL
+                or v.fingerprint(data.get("runtime")) != t["runtime_sha256"]
+                or data.get("politica_sha256") != v.fingerprint(data.get("politica"))
+                or event["ambiente"] != [t["adaptador"],t["runtime_sha256"],data["politica_sha256"]]
+                or objects != v.tree(d.parents[2],revision,t["harness"]+t["fuentes"])
+                or not all(objects.values())
+                or data.get("fuentes_sha256") != {
+                    name:hashlib.sha256(v.git(d.parents[2],"cat-file","blob",oid)).hexdigest()
+                    for name,oid in objects.items()}
+                or data.get("cantidad_observada") != v.adaptadores.expected(t)):
+            return False
+    return (not data.get("preflight") and data.get("cantidad_observada",1)==v.adaptadores.expected(t)
             and all(data.get(k)==val for k,val in expected.items()) and bool(event["ambiente"])
             and set(objects)==set(t["harness"]+t["fuentes"]) and all(objects.values())
             and event["harness"]=={name:objects[name] for name in t["harness"]})
@@ -197,6 +209,8 @@ def plan_status(d,s,revision):
         final=current[-1][0] if current else {}
         verified=bool(last and structured_green(d,s,plan,t,final,last,revision))
         if state=="cumple" and not verified:
+            state="declarado_no_verificado"
+        if t.get("adaptador")==v.adaptadores.EXTERNAL and state!="no_aplica":
             state="declarado_no_verificado"
         red=any(r["estado"]=="no_cumple" and r["revision"]!=revision and r["codigo_salida"]==1
                 and e.get("clase")=="asercion_fallida" and e.get("harness")==final.get("harness")
@@ -590,7 +604,7 @@ def generated(p,c,d,data,**fields):
 
 
 def needs_base(t):
-    return "estrategia" in t and t.get("origen")=="existente"
+    return "estrategia" in t and t.get("origen")=="existente" and t.get("adaptador")!=v.adaptadores.EXTERNAL
 
 
 def baseline_pending(d,s,cur):

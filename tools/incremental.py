@@ -131,7 +131,8 @@ def case_policy(t, criterion):
     if any(k in t for k in ("python","ejecutable","interpreter","interprete","venv","env","argv","cwd")):
         raise ValueError("Use el intérprete externo de la CLI. No se admiten ejecutables ni entornos en el plan")
     amount = t.get("cantidad_esperada", 1)
-    if type(amount) is not int or amount != 1:
+    expected = amount if t.get("adaptador")=="unittest@1" else 1
+    if type(amount) is not int or amount != expected:
         raise ValueError("Cada ID ejecuta exactamente un caso. Separe la suite en nodos individuales")
     selector = t["comando"].split()[3] if t["comando"].startswith("python -m pytest ") else t["harness"][0]
     if t.get("selector", selector) != selector:
@@ -140,7 +141,7 @@ def case_policy(t, criterion):
         raise ValueError("Criterio o resultado vacío")
     for value in (t["esperado"], criterion):
         for count in re.findall(r"(?i)\b(\d+)\s*(?:passed|aprobadas?|aprobados?|pruebas? superadas?|tests? passed)\b",value):
-            if int(count) != 1:
+            if int(count) != expected:
                 raise ValueError("Selector y resultado incompatibles. Use un ID por nodo y un resultado verificable")
     alt = t.get("raiz_alternativa")
     if alt is not None and (not isinstance(alt,str) or not visible(alt+"/modulo.py")

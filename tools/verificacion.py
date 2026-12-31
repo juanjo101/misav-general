@@ -11,7 +11,12 @@ import sys
 import tempfile
 import time
 
-INCIDENTS = {"infraestructura", "importacion", "coleccion", "configuracion", "timeout"}
+if __package__:
+    from . import adaptadores
+else:
+    import adaptadores
+
+INCIDENTS = {"dependencias","archivo_ausente","limite_salida","omitido","sin_pruebas","fallo_build","fallo_lint","infraestructura", "importacion", "coleccion", "configuracion", "timeout"}
 CLASSES = INCIDENTS | {"asercion_fallida", "aprobado", "no_ejecutado", "otro"}
 SHA = re.compile("[0-9a-f]{40}(?:[0-9a-f]{24})?")
 
@@ -51,7 +56,7 @@ def ordinary(root, name):
 
 def safe_name(name):
     if (not isinstance(name, str) or not re.fullmatch(r"(?:[\w-]+/)*[\w-]+(?:\.[\w-]+)*", name)
-            or Path(name).suffix.lower() not in {".py", ".json", ".txt", ".csv", ".js", ".ts", ".java", ".go", ".rs"}
+            or Path(name).suffix.lower() not in {".py", ".json", ".txt", ".csv", ".js", ".mjs", ".cjs", ".jsx", ".tsx", ".html", ".ts", ".java", ".go", ".rs"}
             or re.search(r"(?i)secret|password|credential|credencial|private|token|\.env|(?:^|/)env[./]|clave|passwd", name)
             or any(re.fullmatch(r"(?i)(?:con|prn|aux|nul|com[0-9]|lpt[0-9])", part.split(".")[0])
                    for part in name.split("/"))):
@@ -61,7 +66,7 @@ def safe_name(name):
 
 def validate_case(t):
     if "estrategia" not in t:
-        if {"harness", "fuentes", "recuperar"} & t.keys():
+        if {"adaptador","harness", "fuentes", "recuperar"} & t.keys():
             raise ValueError("Falta estrategia")
         return
     strategy = t["estrategia"]
@@ -80,6 +85,10 @@ def validate_case(t):
         raise ValueError("Harness vacío o rutas duplicadas")
     if not set(t.get("recuperar", [])) <= set(t["fuentes"]):
         raise ValueError("Recuperación fuera de alcance")
+    if "adaptador" in t:
+        if any(re.search(r"(?i)(?:^|/)(?:node_modules|db|database|identidad|usuarios|users|clientes|keys?)(?:[./]|$)",n) for n in paths):
+            raise ValueError("No incluir dependencias locales ni datos privados")
+        return adaptadores.validate(t)
     command = t["comando"]
     if not re.fullmatch(r"python (?:-B [\w./-]+(?: [\w]+)*|-m pytest [\w./-]+\.py(?:::\w+){0,2})", command):
         raise ValueError("Use python -B caso.py [argumentos] o python -m pytest caso.py::test")
@@ -331,6 +340,12 @@ def file_assertion(source, line, names):
 def run(p, rev, t, timeout=60, *, probe=False, alternate=None, expected_runtime=None,
         phase=None, new_files=()):
     validate_case({"estrategia":"control","red_green":False,**t})
+    if "adaptador" in t:
+        if alternate or new_files:
+            raise ValueError("Raíz o creación incompatible con el adaptador")
+        names = t["harness"]+t["fuentes"]
+        if any(x["indice"]=="ignorado" for x in preflight(p,names,rev)["rutas"]):
+            raise ValueError("Archivo ignorado")
     identity = runtime(p)
     if expected_runtime is not None and identity != expected_runtime:
         raise ValueError("Cambió el intérprete o el adaptador autorizado")
@@ -367,7 +382,12 @@ def run(p, rev, t, timeout=60, *, probe=False, alternate=None, expected_runtime=
                     raise ValueError("Implementación nueva vacía")
                 if planned:
                     inputs[name] = hashlib.sha256(raw).digest()
+                if "adaptador" in t and re.search(
+                        rb"""(?i)BEGIN [A-Z ]*PRIVATE KEY|(?:password|token|api[_-]?key|secret)\s*["']?\s*[:=]|[\w.+-]+@[\w.-]+\.[a-z]{2,}|SQLite format""",raw):
+                    raise ValueError("Posible secreto o identidad en las fuentes")
                 f.write_bytes(raw)
+        if "adaptador" in t:
+            return adaptadores.execute(sys.modules[__name__],p,root,t,entries,timeout,probe)
         # Solo el intérprete actual y el caso del plan. Sin shell, PYTHONPATH,
         # plugins externos de pytest ni herencia de variables privadas.
         env = {k: os.environ[k] for k in ("SYSTEMROOT", "WINDIR") if k in os.environ}

@@ -1,3 +1,5 @@
+![MISAV — Marco de Ingeniería de Software Asistida y Verificable](marca/misav-logo.svg)
+
 # MISAV General — Kit de aplicación 1.1
 **Marco de Ingeniería de Software Asistida y Verificable**  
 Autor: Juan José Díaz Nerio · Diciembre de 2026 · Versión de trabajo para aplicación y evaluación.
@@ -114,3 +116,36 @@ La candidata exige una matriz de verificación del cambio en E2 y E4: requisitos
 
 ### Candidata de reconciliación E6
 Tras un nuevo commit de corrección aislada, revisar-deriva informa SHA anterior/nuevo, lista de rutas de los commits y huella del diff. reconciliar-e6 solo acepta una decisión humana declarada que coincide exactamente con esos datos, rol, motivo y confirmación de alcance/riesgo sin cambio. Conserva gates y evidencia anterior, registra la desviación a E5 y reinicia la validación E6 en nueva revisión; no convalida acciones retroactivamente. Dirty, reglas modificadas, merge, cambios ajenos, omisión de autorización y casos fuera del alcance bloquean. El registro de mutación anticipada previa a G2 conserva evidencia y bloquea ese expediente; no se paralelizan gates y escrituras. La reconciliación no autentica aprobación, no revisa semánticamente el código ni ejecuta pruebas: sigue siendo responsabilidad humana. Consulte docs/RECONCILIACION_E6.md.
+
+## Adoptar MISAV en proyecto existente sin participar en el estudio
+
+Mensaje copiable para el agente
+
+> Adoptar MISAV en proyecto existente sin participar en el estudio. Usa [KIT] externo fijado y [COPIA] Git aislada. Diagnostica en lectura, conserva AGENTS.md, reglas, expedientes y continuidad. Si es una incorporación nueva configura localmente MISAV sin ejecutar el proyecto. Comprueba privacidad y exclusiones. Entrega pendientes y detente antes de iniciar cambios, auditoría o pruebas. Sin instalaciones, red, publicación ni firma.
+
+Desde el kit externo, indique como COPIA la raíz del repositorio autorizado.
+
+```sh
+python tools/flujo.py diagnostico --proyecto "$COPIA"
+python tools/misav.py init --adoptar --proyecto "$COPIA"
+```
+
+Revise primero el diagnóstico. Ante cambios ajenos o dudas de acceso, deténgase.
+La opción de adopción permite repetir la comprobación sin sobrescribir archivos.
+Proteja .misav con permisos privados (ACL en Windows), exclúyala del servidor web,
+imágenes y paquetes. Revise reglas Git, historial y copias de seguridad. Integre
+las referencias en AGENTS.md con autorización. Prepare una base limpia con solo
+la configuración pública revisada. La instalación no requiere ejecutar la suite
+del kit ni acredita conformidad. La participación en el estudio es voluntaria.
+
+Para un cambio posterior use este mensaje
+
+> Con [KIT] y [COPIA], sigue prompts/11-flujo-unico.md y docs/INCREMENTAL.md para [NECESIDAD]. Revisa antecedentes y perfil. Reanuda el ID activo con siguiente o propón un ID nuevo y alcance autorizado antes de iniciar. Prepara E1 y la matriz E2. Espera G1 y G2 humanos en su momento. Ejecuta solo las pruebas aprobadas en aislamiento externo. Conserva fallos y presenta evidencia de la revisión para G3.
+
+Consulte el [contrato de adaptadores](docs/PLAN_MEJORA_MULTITECNOLOGIA.md).
+
+En un proyecto existente R1/R2 que solicite expresamente el piloto delegado,
+los adaptadores ejecutables admiten la autorización local única. Consulte
+[plataformas y frontend sin red](docs/PLAN_MEJORA_MULTITECNOLOGIA.md#fase-2--piloto-y-plataformas)
+antes de preparar la propuesta. La instalación básica conserva su alcance
+independiente del piloto, de la auditoría y del estudio.
