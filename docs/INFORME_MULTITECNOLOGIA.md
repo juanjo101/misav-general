@@ -1,3 +1,60 @@
+# MISAV General 1.1 · fase 2
+
+Revisión de partida 2c37bd074ccb9df529d4ed74fd8182d5c7c0144e en
+candidate/multitecnologia-1-1. Continúa el borrador #1. Alcance limitado a
+supervisión de pruebas, piloto delegado y CI. Sin decisiones de publicación,
+firma ni producción. El informe de la fase 1 se conserva debajo para trazabilidad.
+
+## Cambios verificados en Linux Cloud
+
+- La CLI del piloto R2 simulado acepta un plan mixto con unittest y node:test.
+  Se verifica una única decisión, RED inicial, espera del cambio, GREEN final,
+  cierre técnico y ausencia de autorización de producción.
+- El selector de módulo unittest admite load_tests. La suite vacía, stdout que
+  simula éxito y SystemExit(0) no acreditan cobertura. Los controles npm
+  mantienen conteo funcional cero. Se comprueban timeout de Node, rechazo
+  de .cmd, huellas de runtime y lock, caché ausente y comandos alterados.
+- Proyecto sintético tests/frontend, React y React DOM 19.2.4, Vite 7.3.1,
+  ESLint 9.39.2. Primer intento de descarga sin proxy falló por conectividad.
+  Se preparó una caché dedicada con el proxy Cloud y registro oficial, sin
+  scripts de instalación. npm incorporó 101 paquetes específicos de plataforma.
+  Las 152 entradas de paquetes en el lock v3 incluyen origen oficial y SHA-512.
+  SHA-256 del lock 0c88289fca339715a66d0a9164e9bd82bcc49c70dd9227666db26869f245f0bc.
+  En el ensayo inicial Vite transformó 22 módulos y ESLint detectó React
+  importado sin uso. Se corrigió el fixture usando React.version en el JSX.
+  El adaptador reconstruyó dependencias sin red y verificó build y lint,
+  además de los fallos controlados por sintaxis inválida y variable sin uso.
+  No hubo interacción con navegador ni validación visual del frontend.
+  ESLint emitió aviso de versión sin soporte. No utilizar este lock en producción.
+
+## Ejecución y límites
+
+Para reproducir, use Python 3.12 con pytest==8.4.2, Node 24.22.3 y npm 11.19.1.
+Prepare la caché descrita en PLAN_MEJORA_MULTITECNOLOGIA.md. Defina
+MISAV_NPM_CACHE, MISAV_NODE y MISAV_TEST_OFFLINE=1 y use el filtro externo
+Linux reproducido en la fase 1. Se invocó python -m unittest discover -s tests -v.
+El filtro bloqueó conexiones, sin sustituir el aislamiento externo requerido.
+
+La matriz de CI propuesta fija setup-node v4.4.0 por SHA, Node 24.14.0 y
+pytest 8.4.2. Se mantienen los eventos y permisos originales. Sin filtro ni
+caché dedicada se omiten explícitamente test_offline y test_frontend.
+Los demás casos nuevos son sintéticos y no solicitan red. Los resultados de
+Actions deben consultarse por SHA en el PR. Un resultado de fase 1 no verifica
+el supervisor Windows de fase 2. WSL sigue sin prueba propia. El Job Object
+limita procesos y no bloquea la red. Los adaptadores requieren aislamiento
+externo declarado. Una huella distinta requiere revisión y un nuevo plan,
+sin reescribir el historial de la fase 1.
+
+## Resultado local de cierre
+
+Linux Cloud, 166 aprobadas, 0 fallidas, 0 omitidas en 189,778 s, código 0.
+De ellas 152 corresponden al kit original y 14 al módulo multitecnología
+(10 de fase 1 y 4 añadidas en fase 2). Una ronda focalizada anterior pasó
+13 de 13 en 42,912 s. No se suma al total. La ejecución push de referencia
+52897654191 en GitHub Actions cerró con 15 trabajos correctos sobre 2c37bd0.
+
+---
+
 # MISAV General 1.1 · verificación de candidata multitecnología
 
 Rama propuesta `candidate/multitecnologia-1-1` sobre

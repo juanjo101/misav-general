@@ -16,7 +16,6 @@ BASE = "import unittest\nclass A(unittest.TestCase):\n def test_x(self): "
 PASS = "require('node:test')('uno',()=>{})"
 
 
-@unittest.skipUnless(os.name=="posix","supervisor POSIX")
 class Multi(unittest.TestCase):
     fixture = test_verificacion.Local
     setUp = fixture.setUp
@@ -49,6 +48,45 @@ class Multi(unittest.TestCase):
                     runtime_sha256=v.fingerprint(a.resolve(self.p,key,v)[1]),
                     revision_aislamiento_scripts_lock=True)
 
+    @unittest.skipUnless(JS and os.getenv("MISAV_NPM_CACHE") and os.getenv("MISAV_TEST_OFFLINE"),
+                         "requiere caché oficial revisada y aislamiento externo")
+    def test_frontend(self):
+        fixture=Path(__file__).parent/"frontend"
+        (self.p/"src").mkdir()
+        files={p.relative_to(fixture).as_posix():p.read_text(encoding="utf8")
+               for p in fixture.rglob("*") if p.is_file() and "node_modules" not in p.parts}
+        rev=self.save(files)
+        for key,name in a.QUALITY.items():
+            t=self.case(key)
+            t.update(harness=["package.json","package-lock.json","eslint.config.js"],
+                     fuentes=["src/main.jsx","index.html"],autorizar_ci_offline=True,
+                     lock_sha256=misav.digest(fixture/"package-lock.json"))
+            self.assertEqual(v.run(self.p,rev,t)["clase"],"aprobado")
+            with self.assertRaises(ValueError):
+                v.run(self.p,rev,dict(t,lock_sha256="a"*64))
+            with patch.dict(os.environ,MISAV_NPM_CACHE=""):
+                with self.assertRaises(ValueError):
+                    v.run(self.p,rev,t)
+        rev=self.save({"src/main.jsx":"const unused = 1;\n"})
+        self.assertEqual(v.run(self.p,rev,dict(t,**self.quality_fields("npm-lint@1")))["clase"],"fallo_lint")
+        rev=self.save({"src/main.jsx":"const broken = ("})
+        self.assertEqual(v.run(self.p,rev,dict(t,**self.quality_fields("npm-build@1")))["clase"],"fallo_build")
+
+    def quality_fields(self,key):
+        case=self.case(key)
+        return {k:case[k] for k in ("adaptador","runtime_sha256","comando")}
+
+    def test_unittest_launcher(self):
+        source = BASE+"pass\ndef load_tests(loader, tests, pattern):\n return unittest.TestSuite([A('test_x')])"
+        rev=self.save({"unit.py":source})
+        self.assertEqual(v.run(self.p,rev,self.case())["clase"],"aprobado")
+        rev=self.save({"unit.py":source.replace("A('test_x')","")})
+        self.assertEqual(v.run(self.p,rev,self.case())["clase"],"sin_pruebas")
+
+    def test_launcher_marker(self):
+        rev=self.save({"unit.py":"print('[\\\"aprobado\\\",1]')\nraise SystemExit(0)"})
+        self.assertEqual(v.run(self.p,rev,self.case())["clase"],"infraestructura")
+
     def test_unit(self):
         t=self.case()
         for body,kind in [("pass","aprobado"),("self.fail()","asercion_fallida"),
@@ -72,6 +110,8 @@ class Multi(unittest.TestCase):
     @unittest.skipUnless(JS,"configure MISAV_NODE")
     def test_node(self):
         t=self.case(a.NODE)
+        rev=self.save({"suite.js":"setInterval(()=>{}, 500)"})
+        self.assertEqual(v.run(self.p,rev,t,timeout=1)["clase"],"timeout")
         for source,kind in [(PASS,"aprobado"),(PASS.replace("{}","require('node:assert').ok(false)"),"asercion_fallida"),
                             (PASS.replace(")('uno'",").skip('uno'"),"omitido"),
                             ("console.log('[\\\"aprobado\\\",1]')","sin_pruebas"),
@@ -114,6 +154,9 @@ class Multi(unittest.TestCase):
 
     def test_security(self):
         t=self.case()
+        with patch.dict(os.environ,MISAV_NODE=str(self.p/"npm.cmd")):
+            with self.assertRaises(ValueError):
+                a.resolve(self.p,"npm-build@1",v)
         with patch.dict(os.environ,MISAV_NODE=str(self.p/"node")):
             with self.assertRaises(ValueError):
                 a.resolve(self.p,a.NODE,v)
@@ -122,9 +165,13 @@ class Multi(unittest.TestCase):
                       dict(fuentes=["../a.py"]),dict(fuentes=["token.json"]),dict(fuentes=["db.json"])):
             with self.assertRaises(ValueError):
                 v.run(self.p,rev,dict(t,**delta))
-        (self.p/"alias.py").symlink_to("unit.py")
+        if os.name=="nt":
+            os.link(self.p/"unit.py",self.p/"alias.py")
+        else:
+            (self.p/"alias.py").symlink_to("unit.py")
         with self.assertRaises(ValueError):
             v.run(self.p,rev,dict(t,fuentes=["alias.py"]))
+        (self.p/"alias.py").unlink()
         rev=self.save({"unit.py":"password='synthetic'"})
         with self.assertRaises(ValueError):
             v.run(self.p,rev,t)
@@ -173,3 +220,39 @@ class Adoption(unittest.TestCase):
                                      "--proyecto",str(self.p),"--adoptar"])
             self.assertEqual(rules.read_text(),"previo")
             self.git("check-ignore",".misav/expedientes/A/test.txt")
+
+
+@unittest.skipUnless(JS,"configure MISAV_NODE")
+class DelegatedMulti(unittest.TestCase):
+    import test_delegado
+    fixture = test_delegado.Delegado
+    setUp = fixture.setUp
+    tearDown = fixture.tearDown
+    git = fixture.git
+    cli = fixture.cli
+    commit = fixture.commit
+    folder = fixture.folder
+    command = fixture.command
+    grant = fixture.grant
+    propose = fixture.propose
+    run_batch = fixture.run_batch
+    change = fixture.change
+    case = Multi.case
+    save = Multi.save
+
+    def test_one_grant(self):
+        self.save({"unit.py":BASE+"from app import norm; self.assertEqual(norm(' x '),'x')","suite.js":PASS})
+        first,second=self.data["pruebas"][0],self.data["pruebas"][4]
+        first.update(self.case())
+        first.update(estrategia="defecto",red_green=True,tipo="funcional_normal",fuentes=["app.py"])
+        second.update(self.case(a.NODE))
+        proposal=self.propose()["propuesta"]
+        self.grant(proposal)
+        self.assertEqual(self.run_batch()["estado"],"espera_cambio")
+        self.change("x.strip()")
+        result=self.run_batch()
+        self.assertEqual(result["estado"],"cerrado")
+        self.assertTrue(result["cobertura"][0]["red_green_verificado"])
+        self.assertEqual({x["fuente"] for x in result["controles_tecnicos"].values()},
+                         {misav.digest(self.decision)})
+        self.assertFalse(result["produccion_autorizada"])

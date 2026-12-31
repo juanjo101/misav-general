@@ -143,3 +143,9 @@ Para un cambio posterior use este mensaje
 > Con [KIT] y [COPIA], sigue prompts/11-flujo-unico.md y docs/INCREMENTAL.md para [NECESIDAD]. Revisa antecedentes y perfil. Reanuda el ID activo con siguiente o propón un ID nuevo y alcance autorizado antes de iniciar. Prepara E1 y la matriz E2. Espera G1 y G2 humanos en su momento. Ejecuta solo las pruebas aprobadas en aislamiento externo. Conserva fallos y presenta evidencia de la revisión para G3.
 
 Consulte el [contrato de adaptadores](docs/PLAN_MEJORA_MULTITECNOLOGIA.md).
+
+En un proyecto existente R1/R2 que solicite expresamente el piloto delegado,
+los adaptadores ejecutables admiten la autorización local única. Consulte
+[plataformas y frontend sin red](docs/PLAN_MEJORA_MULTITECNOLOGIA.md#fase-2--piloto-y-plataformas)
+antes de preparar la propuesta. La instalación básica conserva su alcance
+independiente del piloto, de la auditoría y del estudio.

@@ -6,7 +6,7 @@ ingeniería autorizado, sin emitir decisiones MISAV por el usuario.
 
 El selector Python único impide planificar servicios con unittest y clientes JS.
 Conservar esquema 2 y despachar por adaptador versionado opcional en el flujo
-tradicional. Mantener ocho etapas, perfiles, continuidad, marca, gates humanos,
+tradicional y el piloto delegado. Mantener ocho etapas, perfiles, continuidad, marca, gates humanos,
 RED comparable y piloto delegado R1/R2 con su decisión única y alcance anterior.
 Usar únicamente copias de objetos revisados en aislamiento externo declarado.
 
@@ -30,7 +30,7 @@ los expedientes nuevos y reanudar solo con el coordinador compatible.
 Ejecute el kit desde un directorio de confianza fuera de la copia. Revise antes
 el origen y la integridad de Python, Node, npm y su instalación completa. Para
 Node establezca MISAV_NODE con la ruta absoluta de un binario de confianza
-llamado node, versión 24 o posterior. Por defecto se consulta /usr/bin/node.
+llamado node (node.exe en Windows), versión 24 o posterior. Por defecto se consulta /usr/bin/node.
 El comando de identificación consulta la versión, sin ejecutar el proyecto.
 
 ```sh
@@ -65,7 +65,7 @@ y execute para reconstruirlos en la misma instalación. El entorno se crea
 desde cero. Solo se copian blobs Git declarados. Se registran hashes de cada
 entrada, política, adaptador y ejecutables, código, duración y conteo, sin
 guardar mensajes del proceso. Los controles npm usan Node con npm-cli.js de
-la instalación POSIX adyacente, lock v3 sin dependencias, sin hooks pre/post,
+la instalación adyacente, por defecto lock v3 sin dependencias, sin hooks pre/post,
 solo script de forma `node check.js` con ruta revisada explícita. npm usa su
 shell interno para ese literal restringido. Estrategia control en regresion,
 integracion o seguridad. Cuentan cero pruebas funcionales. No sustituyen una
@@ -102,7 +102,58 @@ pero no constituye sandbox ni atestación frente a código hostil que manipule
 el propio proceso. La detección de secretos es parcial. Revise manualmente
 cada fuente antes de aprobarla. Fije las dependencias aparte mediante
 manifiesto, origen y huellas verificadas. No copie node_modules ni instale
-desde MISAV. Dependencias de terceros y lanzadores con base temporal quedan
-fuera del ejecutor v1. No hay soporte de cwd personalizado ni .cmd en esta
-versión. Los adaptadores ejecutables nuevos requieren POSIX. WSL requiere
-su propia validación. El flujo Python anterior conserva sus condiciones.
+por defecto. La excepción autorizada se describe abajo. No se admite cwd
+personalizado. El flujo Python anterior conserva sus condiciones.
+
+## Fase 2 · piloto y plataformas
+
+El piloto delegado de proyecto existente R1/R2 acepta los mismos selectores
+ejecutables. Incluya los campos en el plan antes de piloto-proponer. La
+propuesta comprueba la identidad contra runtime_sha256. Use piloto-autorizar
+una vez y piloto-lote según la guía incremental. Cada caso v1 registra como
+preparación la validación estática de contrato, entradas y runtime. Importación
+y colección reales se observan en la ejecución. Solo la ejecución cuenta para
+la matriz. Un fallo de preparación, entorno distinto o informe externo no
+permite cerrar. Se conserva el contrato previo para crear archivos ausentes.
+Si el lanzador expone load_tests(loader, tests, pattern), seleccione el módulo
+con unittest@1 y declare el número de pruebas. El lanzador debe devolver
+TestSuite sin invocar sys.exit, arrancar servicios ni leer datos reales.
+Una línea impresa o un proceso de salida cero carecen de valor funcional.
+
+Linux y macOS emplean grupos de procesos. En Windows use Python nativo y
+MISAV_NODE absoluto en volumen local sin enlaces, con node_modules/npm
+adjunto al directorio de node.exe. No se ejecutan npm.cmd ni shims de PATH.
+El supervisor inicia un auxiliar Python aislado que espera su asignación a
+un Job Object con cierre del árbol y lectores de salida acotados. Si falla
+la asignación se detiene antes de liberar el auxiliar. Los literales de npm
+usan internamente el procesador de comandos del sistema. Los scripts arbitrarios
+siguen excluidos. Exija un runner externo con red denegada incluso cuando
+el Job esté disponible. WSL es un entorno Linux separado que requiere
+sus propios binarios, rutas, revisión y comprobación de aislamiento. No
+intercambie ejecutables, cachés ni huellas con Windows.
+
+## Reconstrucción frontend opcional en copia temporal
+
+Para el fixture tests/frontend use los scripts exactos del package.json.
+El build invoca node node_modules/vite/bin/vite.js build y lint usa
+node node_modules/eslint/bin/eslint.js src. Ambos requieren estrategia control.
+Revise package.json privado, scripts, todas las dependencias y lock v3 antes
+de autorizar. Para el material de prueba, prepare en una copia desechable
+sin secretos una caché exclusiva desde el registro oficial, fuera del proyecto.
+Solo esta preparación requiere red y autorización independiente. No emplee
+la caché personal. La prueba Cloud usó npm ci --ignore-scripts --no-audit
+--no-fund con registro https://registry.npmjs.org y caché vacía dedicada.
+Una vez preparada, retire la red y configure MISAV_NPM_CACHE con la ruta
+absoluta de esa caché. En cada caso incluya package.json, package-lock.json
+y eslint.config.js en harness, e index.html y src/main.jsx en fuentes.
+Añada lock_sha256 con el SHA-256 exacto del blob Git de package-lock.json
+y autorizar_ci_offline=true únicamente después de revisar la reconstrucción.
+
+El ejecutor valida URLs y SHA-512, copia a la caché efímera solo los
+tarballs identificados, omite opcionales no disponibles y ejecuta npm ci
+--offline --ignore-scripts --no-bin-links --no-audit --no-fund. Si falta
+una dependencia necesaria o cambia el lock, no hay aprobación. No se
+presupone compatibilidad con otros layouts, plugins, scripts o workspaces.
+La huella prueba integridad respecto del lock revisado, sin certificar al
+autor de cada paquete. Las versiones del fixture solo sirven para reproducir
+la prueba. En particular npm advirtió que ESLint 9.39.2 ya no recibe soporte.
