@@ -31,6 +31,8 @@ Por ejemplo, una regla `media/` puede excluir `src/demo/media/editor.py` y `src/
 
 ## Preparar un cambio posterior
 
+Si un expediente quedó bloqueado porque su plan no distinguía una implementación futura de una dependencia omitida, conserve el incidente original. Consulte [creación de archivos y continuación segura](CREACION_ARCHIVOS.md). El enlace de procedencia no habilita la nueva acción de creación.
+
 Agregue al nivel superior del plan el objeto siguiente, con el ID local verificado, una razón concreta y los casos aplicables que cubren el impacto.
 
 ```json

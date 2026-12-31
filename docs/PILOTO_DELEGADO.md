@@ -8,6 +8,8 @@ Si está creando un producto, siga el [flujo tradicional](../prompts/11-flujo-un
 
 ## Antes de autorizar
 
+Si el cambio crea un módulo que todavía no existe, siga el [contrato por fase para archivos nuevos](CREACION_ARCHIVOS.md). Separe la creación de una implementación, la incorporación de un harness nuevo y la recuperación de una fuente que ya era necesaria. Compruebe el alcance nuevo antes de solicitar la decisión.
+
 Empiece con [diagnóstico y continuidad incremental](INCREMENTAL.md). Use una instalación externa de confianza. En modo real se necesita contexto normativo completo y su justificación. El comando piloto-diagnostico permite revisar el borrador antes de presentarlo.
 
 Use Git y Python 3.10–3.14 de la copia de confianza del kit. En los ejemplos, sustituya `copia`, `CH-EX`, los plazos y los nombres de archivo. Mantenga el plan y la decisión en dos JSON UTF-8 saneados fuera del proyecto. Trabaje con un solo escritor. Use una rama específica de una copia sin datos reales. La revisión inicial requiere permiso para inspeccionar y excluye importar la aplicación, instalar, ejecutar código o tocar el árbol.

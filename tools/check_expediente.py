@@ -66,7 +66,7 @@ STATES = {"cumple", "no_cumple", "informativo", "no_ejecutado", "bloqueado", "no
 
 def local_json(folder, name, kind):
     path = folder / name
-    if v.is_link(path) or v.is_link(folder) or not path.is_file():
+    if v.is_link(path) or v.is_link(folder) or not path.is_file() or path.lstat().st_nlink!=1:
         raise ValueError(f"{name}: falta archivo local ordinario")
     value = json.loads(path.read_text(encoding="utf-8"))
     if not isinstance(value, kind):
@@ -103,7 +103,8 @@ def manifest_index(folder, metadata):
             if not isinstance(filename,str) or not re.fullmatch(r"evidencias/"+eid+r"\.[a-z0-9]+",filename):
                 errors.append(f"{eid}: ruta de archivo inválida"); continue
             f=folder/filename
-            if filename in paths or v.is_link(f) or v.is_link(f.parent) or not f.is_file():
+            if (filename in paths or v.is_link(f) or v.is_link(f.parent) or not f.is_file()
+                    or f.lstat().st_nlink!=1):
                 errors.append(f"{eid}: archivo faltante, duplicado o enlace"); continue
             paths.add(filename)
             if digest(f)!=row.get("sha256"):

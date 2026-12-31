@@ -148,13 +148,73 @@ def case_policy(t, criterion):
         raise ValueError("Raíz de importación fuera de las fuentes revisadas")
 
 
+def workflow(p, rev, name):
+    """Consulta independiente. Nunca añadir YAML al material de una prueba."""
+    match = re.fullmatch(r"\.github/workflows/([A-Za-z0-9_-]{1,80})\.ya?ml",name)
+    if not match:
+        raise ValueError("Indique .github/workflows/nombre.yml o .yaml sin comodines")
+    v.safe_name(match[1]+".txt")  # Nombres reservados y posibles secretos.
+    path = v.source_file(p,name)
+    raw = v.git(p,"ls-tree","-z",rev,"--",name)
+    oid = None
+    if raw:
+        meta, entry = raw.rstrip(b"\0").split(b"\t",1)
+        mode, kind, oid = meta.decode().split()
+        if mode!="100644" or kind!="blob" or entry.decode()!=name:
+            raise ValueError("Se requiere configuración ordinaria sin permisos de ejecución")
+    return {"ruta":name,"revision":rev,"objeto":oid,"presente":path.is_file(),
+            "estado":"solo_inventario","autoriza_cambio":False,"materializar":False,"ejecutar":False,
+            "siguiente":"Solicitar revisión independiente de disparadores, permisos, acciones y secretos. "
+                        "La modificación de CI queda fuera del piloto delegado."}
+
+
+def creation_paths(plan):
+    declarations = plan.get("archivos_nuevos", [])
+    if not isinstance(declarations, list):
+        raise ValueError("archivos_nuevos requiere una lista de rutas con expectativa por fase")
+    paths = set()
+    for row in declarations:
+        if (not isinstance(row, dict) or set(row)!={"ruta","harness","final"}
+                or row["harness"]!="ausente" or row["final"]!="presente"):
+            raise ValueError("Para cada archivo nuevo declare ruta, harness ausente y final presente")
+        name = v.safe_name(row["ruta"])
+        if not visible(name) or name in paths or name not in plan.get("modificar", []):
+            raise ValueError("Archivo nuevo duplicado o fuera de modificar")
+        paths.add(name)
+    return paths
+
+
+def assert_new(p, rev, paths):
+    if not paths:
+        return
+    if v.git(p,"rev-parse","--is-shallow-repository").strip()!=b"false":
+        raise ValueError("Historial incompleto. Revisar en una copia con la historia completa")
+    specs = [":(icase,literal)"+name for name in sorted(paths)]
+    if v.git(p,"log","--full-history","-1","--format=%H",rev,"--",*specs):
+        raise ValueError("La ruta nueva ya figura en la historia. Revisar la base o la recuperación")
+    if any(v.source_file(p,name).exists() for name in paths):
+        raise ValueError("Implementación nueva presente antes de la fase autorizada")
+
+
 def static_plan(f, p, files, plan):
     if any(key in plan for key in ("ejecutable","python","interprete","venv","interpreter","env","argv","cwd")):
         raise ValueError("El plan no puede seleccionar el ejecutable")
     results = []
+    created = creation_paths(plan)
     for t in f.validate_plan(plan,stored=True)["pruebas"]:
         if t["aplicabilidad"]=="aplica":
             case = analyze(p,files,t)
+            expected = sorted(created.intersection(t["fuentes"]))
+            unexplained = set(case["fuentes_ausentes"]) - set(expected) - set(t.get("recuperar",[]))
+            if t["origen"]=="nueva":
+                unexplained.difference_update(t["harness"])
+            if expected:
+                case["ausencias_previstas"] = expected
+                case["accion"] = ("En el harness use assert Path('ruta').is_file() con la ruta literal. "
+                                  "Cargue el módulo después. En final se exige el objeto Git y GREEN.")
+            if unexplained:
+                case["bloqueo_plan"] = ("Faltan rutas sin declarar. Revise recuperar o archivos_nuevos para "
+                                        "implementaciones posteriores al harness: " + ", ".join(sorted(unexplained)))
             try:
                 case_policy(t, f.criterion(plan,t))
             except ValueError as error:
@@ -170,7 +230,7 @@ def history(d):
         raise ValueError("ID de expediente anterior incorrecto")
     fields = ("metadata.json","control-cambio.json","plan-verificacion.json","evidencias.json",
               "flujo.json","delegacion.json","autorizacion.json","perfil.json","revocado.json")
-    hashes = {name:m.digest(d/name) for name in fields if v.ordinary(d,name).is_file()}
+    hashes = {name:m.digest(d/name) for name in fields if v.source_file(d,name).is_file()}
     mode = "delegacion.json" if "delegacion.json" in hashes else "flujo.json" if "flujo.json" in hashes else None
     state = ce.local_json(d,mode,dict) if mode else {}
     snapshot = state.get("snapshot",{})

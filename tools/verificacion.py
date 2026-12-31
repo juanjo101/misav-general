@@ -163,6 +163,17 @@ def tree(p, revision, names):
     return {name: entries.get(name) for name in paths}
 
 
+def source_file(p, name):
+    path = ordinary(p, name)
+    try:
+        info = path.lstat()
+    except FileNotFoundError:
+        return path
+    if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
+        raise ValueError("Se requiere un archivo ordinario sin enlaces físicos")
+    return path
+
+
 def preflight(p, names, revision=None):
     head = git(p, "rev-parse", "HEAD").decode().strip()
     revision = revision or head
@@ -170,9 +181,7 @@ def preflight(p, names, revision=None):
     result = []
     tracked = set(git(p, "ls-files", "-z", "--", *entries).decode().split("\0"))
     for name, oid in entries.items():
-        f = ordinary(p, name)
-        if f.exists() and not f.is_file():
-            raise ValueError("Se requiere archivo ordinario")
+        f = source_file(p, name)
         state = "rastreado"
         if name not in tracked:
             proc = inspect_git(p,"check-ignore","-q","--",name,optional=True)
@@ -301,7 +310,26 @@ def preparation(channel, code, text):
     return ("infraestructura" if problem=="otro" else problem),"",0
 
 
-def run(p, rev, t, timeout=60, *, probe=False, alternate=None, expected_runtime=None):
+def file_assertion(source, line, names):
+    """Asociar la línea observada a la comprobación positiva de la ruta exacta."""
+    module = ast.parse(source)
+    matches = [n for n in ast.walk(module) if isinstance(n, ast.Assert) and n.lineno==line]
+    if len(matches)!=1:
+        return None
+    expr = matches[0].test
+    if not (isinstance(expr, ast.Call) and not expr.args and not expr.keywords
+            and isinstance(expr.func, ast.Attribute) and expr.func.attr=="is_file"):
+        return None
+    path = expr.func.value
+    if (isinstance(path, ast.Call) and isinstance(path.func, ast.Name) and path.func.id=="Path"
+            and not path.keywords and len(path.args)==1 and isinstance(path.args[0], ast.Constant)
+            and path.args[0].value in names):
+        return path.args[0].value
+    return None
+
+
+def run(p, rev, t, timeout=60, *, probe=False, alternate=None, expected_runtime=None,
+        phase=None, new_files=()):
     validate_case({"estrategia":"control","red_green":False,**t})
     identity = runtime(p)
     if expected_runtime is not None and identity != expected_runtime:
@@ -312,15 +340,34 @@ def run(p, rev, t, timeout=60, *, probe=False, alternate=None, expected_runtime=
                 x.startswith(alternate+"/") and x.endswith(".py") for x in t["fuentes"]):
             raise ValueError("Raíz alternativa no autorizada")
     entries = tree(p, rev, t["harness"] + t["fuentes"])
-    for name in entries:
-        ordinary(p, name)
+    planned = set(new_files)
+    absent = planned if phase=="harness" else set()
+    if planned and (phase not in ("harness","final") or not expected_runtime
+                    or not planned <= set(t["fuentes"]) or t["origen"]!="nueva"
+                    or t["estrategia"]!="defecto" or not t["comando"].startswith("python -B ")):
+        raise ValueError("Declaración de archivos nuevos incompatible con la fase o el caso")
+    for name, oid in entries.items():
+        path = source_file(p, name)
+        if name in absent and (oid or path.exists()):
+            raise ValueError("Implementación prematura antes del RED")
+        if oid and not path.is_file():
+            raise ValueError("Falta un archivo versionado en la copia de trabajo")
+        if planned and name not in absent and (not oid or not path.is_file()):
+            raise ValueError("Falta un objeto obligatorio del caso. Revisar fuentes y fase")
+    observed = None
+    inputs = {}
     with tempfile.TemporaryDirectory(prefix="misav-") as tmp:
         root = Path(tmp)
         for name, oid in entries.items():
             if oid:
                 f = root / name
                 f.parent.mkdir(parents=True, exist_ok=True)
-                f.write_bytes(git(p, "cat-file", "blob", oid))
+                raw = git(p, "cat-file", "blob", oid)
+                if name in planned and not raw.strip():
+                    raise ValueError("Implementación nueva vacía")
+                if planned:
+                    inputs[name] = hashlib.sha256(raw).digest()
+                f.write_bytes(raw)
         # Solo el intérprete actual y el caso del plan. Sin shell, PYTHONPATH,
         # plugins externos de pytest ni herencia de variables privadas.
         env = {k: os.environ[k] for k in ("SYSTEMROOT", "WINDIR") if k in os.environ}
@@ -340,19 +387,32 @@ def run(p, rev, t, timeout=60, *, probe=False, alternate=None, expected_runtime=
             code = proc.returncode
             # La salida sin filtrar nunca se persiste.
             text = proc.stderr.decode(errors="replace")
-            if probe:
+            if any(not source_file(root,n).is_file() or hashlib.sha256((root/n).read_bytes()).digest()!=digest
+                   for n,digest in inputs.items()):
+                detail = "infraestructura"
+            elif probe:
                 detail,engine,count = preparation(proc.stdout,code,text)
             else:
                 detail,engine = observed_result(proc.stdout,code,text,root,t["comando"])
                 count = int(detail in ("aprobado","asercion_fallida"))
+                if absent and detail in ("asercion_fallida","aprobado"):
+                    line = json.loads(proc.stdout)[3]
+                    observed = file_assertion((root/t["harness"][0]).read_bytes(), line, absent)
+                    if not observed or detail!="asercion_fallida":
+                        detail = "otro"
         except subprocess.TimeoutExpired:
             detail = "timeout"
         except OSError:
             pass
         duration = (time.monotonic_ns() - then) // 1_000_000
-    if not all(entries.values()) and detail in ("asercion_fallida", "aprobado","preparado"):
+        if any(ordinary(root, name).exists() for name in absent):
+            detail = "infraestructura"
+    if any(not oid and n not in absent for n,oid in entries.items()) and detail in (
+            "asercion_fallida", "aprobado","preparado"):
         detail = "infraestructura"
+    extra = {"ausencias_previstas":sorted(absent), "ruta_comprobada":observed} if planned else {}
     return {"clase": detail, "codigo_salida": code, "duracion_ms": duration,
+            **extra,
             "salida_saneada": detail, "objetos": entries,
             "stderr_saneado":diagnostic(text,detail,t), "cantidad_observada":count,
             "preflight":probe,"raiz_importacion":alternate, "runtime":identity,

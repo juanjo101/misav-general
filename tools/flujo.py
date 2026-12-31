@@ -276,6 +276,8 @@ def stage(p,c,step,file,state,controls,command,ms,exitcode,exceptions=(),justifi
     if step in ("E2","E4") and state in ("cumple","informativo"):
         if not plan_file:raise ValueError("E2/E4 requieren plan de verificación revisable")
         pp=misav.source(p,plan_file,True);plan=validate_plan(json.loads(pp.read_text(encoding="utf8")))
+        if plan.get("archivos_nuevos"):
+            raise ValueError("La declaración de creación por fases requiere una propuesta delegada nueva")
         if step=="E4":
             if plan!=load_plan(d,s):raise ValueError("Plan E2 modificado; revisión de alcance y nuevo gate")
         elif (d/"plan-verificacion.json").exists():raise ValueError("Plan anterior existe; no sobrescribir")
@@ -672,6 +674,8 @@ def record_execution(p,c,d,s,plan,t,step,phase,rev,result):
            "harness":{name:result["objetos"][name] for name in t["harness"]}}
     event.update(preflight=preparation,stderr_saneado=result.get("stderr_saneado",""),
                  cantidad_observada=result.get("cantidad_observada"))
+    if "ausencias_previstas" in result:
+        event.update(ausencias_previstas=result["ausencias_previstas"],ruta_comprobada=result["ruta_comprobada"])
     s["eventos"].append(event)
     return data
 

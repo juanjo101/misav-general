@@ -40,7 +40,7 @@ def instant(value):
 
 def document(file):
     path = Path(file).absolute()
-    v.ordinary(Path(path.anchor), path)
+    v.source_file(Path(path.anchor), path)
     if path.suffix.lower() != ".json" or not path.is_file():
         raise ValueError("Se requiere documento JSON ordinario saneado")
     v.safe_name(path.name)
@@ -52,12 +52,20 @@ def applicable(plan):
     return [t for t in plan["pruebas"] if t["aplicabilidad"] == "aplica"]
 
 
+def verify_index(p, paths):
+    tracked = v.git(p,"ls-files","-v","-z","--",*sorted(paths))
+    if any(row and not row.startswith(b"H ") for row in tracked.split(b"\0")):
+        raise ValueError("Índice con rutas no verificables. Revisar archivos omitidos o marcados sin cambios")
+
+
 def inventory(p, plan, head):
     inv = plan.get("inventario", {})
     if (inv.get("tipo") != "existente" or
             not all(ce.filled(inv.get(k)) for k in ("arquitectura", "funcionalidades", "diagnostico"))):
         raise ValueError("Solo proyecto existente con diagnóstico, arquitectura y funcionalidades")
     cases = applicable(plan)
+    if "configuraciones" in plan or "workflows" in plan:
+        raise ValueError("Los flujos CI requieren revisión independiente. Use piloto-diagnostico --workflow")
     sources = {n for t in cases for n in t["fuentes"]}
     harness = {n for t in cases for n in t["harness"]}
     new = {n for t in cases if t["origen"] == "nueva" for n in t["harness"]}
@@ -76,6 +84,18 @@ def inventory(p, plan, head):
     if len({n.casefold() for n in paths}) != len(paths):
         raise ValueError("Rutas ambiguas entre plataformas")
     entries = v.tree(p, head, paths)
+    created = incremental.creation_paths(plan)
+    if (not created <= sources or created & (recovery | harness | set(existing))
+            or any(created.intersection(t["fuentes"]) and (
+                t["origen"]!="nueva" or t["estrategia"]!="defecto" or
+                not t["comando"].startswith("python -B ")) for t in cases)):
+        raise ValueError("Los archivos nuevos requieren fuentes de un script nuevo de defecto, sin recuperación")
+    undeclared = {n for n in sources if not entries[n]} - recovery - created
+    if undeclared:
+        raise ValueError("Fuente ausente sin declarar en recuperar o archivos_nuevos. Consulte piloto-diagnostico")
+    incremental.assert_new(p,head,created)
+    if created:
+        verify_index(p,paths)
     for n in existing:
         if (not entries[n] or Path(n).suffix.lower() not in {".py", ".js", ".ts", ".java", ".go", ".rs"}
                 or not v.git(p, "cat-file", "blob", entries[n]).strip()):
@@ -87,7 +107,8 @@ def inventory(p, plan, head):
         raise ValueError("Un archivo difiere de Git o está ignorado. Revise la copia")
     if any(t["red_green"] for t in cases) and not edits:
         raise ValueError("Defecto sin rutas para corregir. Revisar plan")
-    return {"modificar": sorted(set(edits)), "recuperar": sorted(recovery),
+    return {**({"archivos_nuevos":sorted(created)} if created else {}),
+            "modificar": sorted(set(edits)), "recuperar": sorted(recovery),
             "harness_nuevo": sorted(new), "objetos": entries, "diagnostico": check["rutas"]}
 
 
@@ -114,14 +135,18 @@ def proposal(f, p, c, raw, plan, risk, mode, expiry, budget, limit):
     ctx = profile["contexto"]
     diagnosis["perfil_pendiente"] = (not ctx["jurisdicciones"] or not plan.get("justificacion_contexto")
                                      or any(ctx[k]=="desconocido" for k in m.perfiles.FIELDS))
+    creation = bool(scope.get("archivos_nuevos"))
     return {"perfil_normativo": profile, "perfil_sha256": m.perfiles.digest(profile),
-            "preflight_estatico": diagnosis, "modalidad": "delegado-existente-v2", "cambio": c, "modo": mode, "riesgo": risk,
+            "preflight_estatico": diagnosis,
+            "modalidad": "delegado-existente-v3" if creation else "delegado-existente-v2",
+            "cambio": c, "modo": mode, "riesgo": risk,
             "base": base, "ambiente": "local aislado declarado, datos sintéticos",
             "interprete": [sys.implementation.name, sys.version.split()[0], sys.platform],
             "extras_detectados": {pkg: importlib.util.find_spec(pkg) is not None
                                   for pkg in ("pytest", "reportlab")},
             "plan": plan, "plan_sha256": hashlib.sha256(raw).hexdigest(), "rutas": scope,
-            "acciones": ACTIONS, "prohibido": FORBIDDEN, "vence": expiry,
+            "acciones": ACTIONS + (["crear_despues_del_red"] if creation else []),
+            "prohibido": FORBIDDEN, "vence": expiry,
             "limite_segundos": budget, "segundos_caso": limit}
 
 
@@ -132,7 +157,7 @@ def persist(d, s):
 
 def seal(d, s):
     return v.fingerprint([{k: x for k, x in s.items() if k != "sello"},
-                          [m.digest(v.ordinary(d, n)) for n in
+                          [m.digest(v.source_file(d, n)) for n in
                            ("evidencias.json", "metadata.json", "autorizacion.json", "plan-verificacion.json")]])
 
 
@@ -226,6 +251,19 @@ def verify_scope(f,p,a):
     prior = before["adopcion"].get("origen")
     if prior and prior != incremental.origin(f,p,prior["id"]):
         raise ValueError("Cambió el expediente anterior. Preservar ambos y revisar la procedencia")
+    if a.get("modalidad")=="delegado-existente-v3":
+        paths = incremental.creation_paths(a["plan"])
+        if (not paths or sorted(paths)!=a["rutas"].get("archivos_nuevos")
+                or "crear_despues_del_red" not in a["acciones"]
+                or any(a["rutas"]["objetos"][n] is not None for n in paths)):
+            raise ValueError("Alcance de creación no autorizado")
+
+
+def creations(a):
+    # Un campo libre de una decisión antigua nunca amplía su alcance.
+    if a.get("modalidad")=="delegado-existente-v3":
+        return set(a["rutas"]["archivos_nuevos"])
+    return set()
 
 
 def inspect(f, p, d, s, a):
@@ -249,7 +287,17 @@ def inspect(f, p, d, s, a):
         if not all(entries.values()):
             raise ValueError("Faltan archivos de la fase autorizada")
         for n in entries:
-            v.ordinary(p, n)
+            v.source_file(p, n)
+    created = creations(a)
+    if created:
+        verify_index(p,a["rutas"]["objetos"])
+        implementing = s["fase"]=="espera_cambio" and cur["head"]!=before
+        if s["fase"] in ("final","cerrado") or implementing:
+            if not all(v.tree(p,cur["head"],created).values()) or any(
+                    not v.source_file(p,n).is_file() for n in created):
+                raise ValueError("Falta una implementación autorizada en la revisión final")
+        else:
+            incremental.assert_new(p,cur["head"],created)
     return cur
 
 
@@ -267,9 +315,10 @@ def run_cases(f, p, d, s, a, tests):
         if inspect(f, p, d, s, a) != s["snapshot"]:
             raise ValueError("Deriva durante el lote")
         runtime = a["preflight_estatico"]["entorno"]
+        scope = dict(phase=phase, new_files=creations(a).intersection(t["fuentes"]), expected_runtime=runtime)
         for root in (None, t.get("raiz_alternativa")):
             timeout = min(a["segundos_caso"], active(d,s))
-            result = v.run(p, rev, t, timeout=timeout, probe=True, alternate=root, expected_runtime=runtime)
+            result = v.run(p, rev, t, timeout=timeout, probe=True, alternate=root, **scope)
             checked(f,d,s["cambio"])
             s["diagnosticos"].append({**result, "fase":phase, "revision":rev, "prueba_id":t["id"],
                                       "fecha":m.now(), "comando":t["comando"],
@@ -279,7 +328,7 @@ def run_cases(f, p, d, s, a, tests):
                 raise ValueError("Deriva durante el diagnóstico. Conservar el incidente")
             if result["clase"] == "preparado":
                 timeout = min(a["segundos_caso"], active(d,s))
-                result = v.run(p, rev, t, timeout=timeout, alternate=root, expected_runtime=runtime)
+                result = v.run(p, rev, t, timeout=timeout, alternate=root, **scope)
                 break
             if root or not t.get("raiz_alternativa") or result["clase"] != "importacion":
                 break
@@ -291,6 +340,36 @@ def run_cases(f, p, d, s, a, tests):
         if inspect(f, p, d, s, a) != s["snapshot"]:
             raise ValueError("Deriva durante el caso")
     return outcomes
+
+
+def verify_creation_red(p,d,s,a):
+    created = creations(a)
+    if not created:
+        return
+    observed = set()
+    for case in applicable(a["plan"]):
+        expected = created.intersection(case["fuentes"])
+        if not expected:
+            continue
+        events = [e for e in s["eventos"] if e.get("fase")=="harness" and e["prueba_id"]==case["id"]]
+        if len(events)!=1 or events[0]["resultado"]!="prueba_ejecutada":
+            raise ValueError("Falta ejecución de ausencia en el harness")
+        event = events[0]
+        rev = event["revision"]
+        data = ce.local_json(d,"evidencias/"+event["ev"]+".json",dict)
+        objects = v.tree(p,rev,case["harness"]+case["fuentes"])
+        if (data["clase"]!="asercion_fallida" or data["codigo_salida"]!=1 or data["preflight"]
+                or data["cantidad_observada"]!=1 or data["revision"]!=rev or data["objetos"]!=objects
+                or data["runtime"]!=a["preflight_estatico"]["entorno"]
+                or data["ruta_comprobada"] not in expected or data["ausencias_previstas"]!=sorted(expected)
+                or {n for n,oid in objects.items() if not oid}!=expected
+                or not any(x["fase"]=="harness" and x["revision"]==rev and x["prueba_id"]==case["id"]
+                           and x["clase"]=="preparado" and x["objetos"]==objects
+                           and x["ambiente"]==event["ambiente"] for x in s["diagnosticos"])):
+            raise ValueError("RED de creación sin aserción de ausencia y preparación comparables")
+        observed.add(data["ruta_comprobada"])
+    if observed!=created:
+        raise ValueError("Cada archivo nuevo requiere una comprobación de ausencia ejecutada")
 
 
 def checkpoint(d, s, phase, action):
@@ -340,7 +419,9 @@ def batch(f, p, d, s, a, cur, reviewed):
             return checkpoint(d, s, "espera_harness", "Revisar y versionar solo el harness nuevo. Reanudar piloto-lote")
     if s["fase"] == "harness":
         if any(x not in OBSERVED for x in run_cases(f, p, d, s, a, new).values()):
-            raise ValueError("Harness sin ejecución funcional. Revisar alcance")
+            raise ValueError("Harness sin ejecución funcional. Revisar importaciones y fuentes. Para una creación "
+                             "compruebe la ruta literal con assert Path('ruta').is_file() antes de cargar el módulo")
+    verify_creation_red(p,d,s,a)
     if s["fase"] != "final":
         for t in tests:
             if t["red_green"] and not any(e.get("prueba_id") == t["id"]
@@ -357,8 +438,14 @@ def batch(f, p, d, s, a, cur, reviewed):
         final = next(e for e in reversed(s["eventos"]) if e.get("prueba_id")==t["id"]
                      and e["revision"]==rev and e["fase"]=="final")
         evidence = ce.local_json(d, "evidencias/"+final["ev"]+".json",dict)
+        if creations(a).intersection(t["fuentes"]):
+            red = next(e for e in s["eventos"] if e.get("fase")=="harness" and e["prueba_id"]==t["id"])
+            if red["ambiente"]!=final["ambiente"] or red["harness"]!=final["harness"]:
+                raise ValueError("El caso final no corresponde al harness y entorno del RED autorizado")
         if (evidence.get("preflight") is not False or evidence.get("cantidad_observada")!=1
                 or evidence["runtime"] != a["preflight_estatico"]["entorno"]
+                or evidence["objetos"]!=v.tree(p,rev,t["harness"]+t["fuentes"])
+                or evidence.get("ausencias_previstas")
                 or not any(x["clase"]=="preparado" and x["fase"]=="final" and x["revision"]==rev
                            and x["prueba_id"]==t["id"] and x["ambiente"]==final["ambiente"]
                            and x["objetos"]==evidence["objetos"] for x in s["diagnosticos"])):
@@ -378,7 +465,10 @@ def handle(f, args):
     p = args.proyecto.resolve()
     if args.cmd == "piloto-diagnostico":
         plan = document(args.plan)[1] if args.plan else None
-        return {"estado":"solo_lectura",**incremental.diagnose(f,p,plan)}
+        result = {"estado":"solo_lectura",**incremental.diagnose(f,p,plan)}
+        if args.workflow is not None:
+            result["workflow"] = incremental.workflow(p,result["base"]["head"],args.workflow)
+        return result
     c = m.ident(args.cambio)
     if args.cmd == "piloto-proponer":
         raw, plan = document(args.plan)
@@ -433,6 +523,7 @@ def main(f):
         parser.add_argument("--proyecto", type=Path, required=True)
         if name=="diagnostico":
             parser.add_argument("--plan",type=Path)
+            parser.add_argument("--workflow", help="Solo metadatos Git de una ruta exacta de .github/workflows")
             continue
         parser.add_argument("--cambio", required=True)
         if name == "lote":

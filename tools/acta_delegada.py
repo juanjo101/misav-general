@@ -107,6 +107,8 @@ def emit(f, d, s, reason=None):
         if diagnosis:
             lines.insert(-1, "Intérprete SHA-256 · " + diagnosis["entorno"]["ejecutable_sha256"])
             lines.insert(-1, "Manifiestos de Git · " + (", ".join(diagnosis["manifiestos_git"]) or "ninguno detectado"))
+        for name in a["rutas"].get("archivos_nuevos",[]):
+            lines.insert(-1, "Creación autorizada · " + name + " · ausente en harness · obligatoria en final")
         if adoption.get("origen"):
             lines.insert(-1, "Antecedente · " + adoption["origen"]["id"] + " · " +
                          adoption["origen"]["revision"] + " · sin decisiones heredadas")
@@ -136,6 +138,8 @@ def emit(f, d, s, reason=None):
         for check in probes:
             lines.append(f'{check["prueba_id"]} · {check["fase"]} · {check["operacion"]} · {check["clase"]} · '
                          f'salida {check["codigo_salida"]} · {check["duracion_ms"]} ms · {check["stderr_saneado"]}')
+            if check.get("ausencias_previstas"):
+                lines.append("Ausencia prevista sin sustitutos · " + ", ".join(check["ausencias_previstas"]))
         if attempts:
             lines.append("Evidencias de ejecución")
         for e in attempts:
@@ -146,6 +150,8 @@ def emit(f, d, s, reason=None):
                       e["revision"] + " · " + e["fecha"], e["archivo"] + " · SHA-256 " + e["sha256"]]
             if e.get("stderr_saneado"):
                 lines.append(e["stderr_saneado"])
+            if e.get("ruta_comprobada"):
+                lines.append("Aserción sobre la ruta · " + e["ruta_comprobada"])
         lines += [e["resultado"] + " · " + e["nueva"] + " · " + ", ".join(e["rutas"])
                   for e in document["transiciones"]]
         lines += [i["fecha"] + " · " + i["motivo"] for i in s["incidencias"]]

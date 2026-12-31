@@ -40,6 +40,8 @@ Solo para adoptar, revisar o mejorar un **proyecto existente** R1/R2 con código
 
 Si el proyecto **ya usa MISAV**, revise la [guía incremental](docs/INCREMENTAL.md). Un cambio posterior puede necesitar una base y un expediente nuevos. Conserve AGENTS.md, las decisiones y las evidencias anteriores. La autorización de un cambio tiene el alcance y la vigencia registrados en ese cambio.
 
+Para [crear un archivo de implementación](docs/CREACION_ARCHIVOS.md) en el piloto delegado, declare su ausencia durante el harness y su presencia obligatoria en la revisión final. La nueva prueba debe comprobar la ruta antes de cargar el módulo y verificar su comportamiento después. La consulta de workflows de CI es solo de lectura.
+
 ## Empezar o continuar con un único mensaje en el flujo tradicional
 
 > Resuelve [NECESIDAD] en [PROYECTO LOCAL AISLADO] usando el kit [KIT] y el ID [CAMBIO]. Lee las reglas y prompts/11-flujo-unico.md. Si el expediente existe, usa siguiente sin reinicializar. Si es nuevo, diagnostica primero y crea solo el expediente autorizado. Prepara requisitos, matriz y preflight de lectura. Pídeme por separado G1 a G5 y espera cada decisión explícita. Tras registrar G2 con éxito, verifica primero la base aislada y registra cada resultado antes de modificar el código. Conserva incidentes, solicita revisión específica de cualquier vínculo o deriva y repite la matriz completa en la revisión final. Entrega el resumen local, bloqueos y siguiente acción. Sin datos reales, secretos, red, publicación ni despliegue.
