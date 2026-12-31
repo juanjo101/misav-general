@@ -62,7 +62,9 @@ def init(project):
     p=Path(project).resolve();p.mkdir(parents=True,exist_ok=True)
     q=p/".misav"
     if q.exists() or v.is_link(q):raise ValueError(".misav ya existe: no se sobreescribe")
-    shutil.copytree(ROOT/"proyecto-base"/".misav",q)
+    q.mkdir(mode=0o700)
+    shutil.copytree(ROOT/"proyecto-base"/".misav",q,dirs_exist_ok=True)
+    if os.name=="posix":q.chmod(0o700)
     a=p/"AGENTS.md"
     if not a.exists() and not v.is_link(a):
         a.write_text("# Instrucciones del proyecto\n\nConsulte .misav/marco.json, .misav/instrucciones-agente.md, .misav/politica-evidencias.json y el expediente del cambio. Adapte y valide los controles técnicos antes de actuar.\n",encoding="utf-8")
@@ -242,6 +244,7 @@ def main():
     ap=argparse.ArgumentParser(description=__doc__);sub=ap.add_subparsers(dest="cmd",required=True)
     for cmd in ("init","crear","registrar","informe","archivar","verificar"):
         s=sub.add_parser(cmd);s.add_argument("--proyecto",required=True)
+        if cmd=="init":s.add_argument("--adoptar",action="store_true")
         if cmd!="init":s.add_argument("--cambio",required=True)
         if cmd=="crear":
             s.add_argument("--perfil",type=Path)
@@ -256,7 +259,22 @@ def main():
             s.add_argument("--confirmar-sanitizado",action="store_true")
     a=ap.parse_args()
     try:
-        if a.cmd=="init":r=init(a.proyecto)
+        if a.cmd=="init":
+            root=Path(a.proyecto).resolve()
+            if a.adoptar:
+                if v.git(root,"ls-files","--",".misav/expedientes",".misav/continuidad"):
+                    raise ValueError("Evidencia rastreada. Revisar antes de adoptar")
+                if (root/".misav").exists():
+                    cfg(root)
+                    if os.name=="posix" and (root/".misav").stat().st_mode & 0o077:
+                        raise ValueError("Revise permisos de .misav existente")
+                else:
+                    init(root)
+                for probe in (".misav/expedientes/A/ev.json",".misav/continuidad/A.json",".misav/A.local.json"):
+                    if v.inspect_git(root,"check-ignore","-q","--",probe,optional=True).returncode:
+                        raise ValueError("Revise exclusiones Git antes de usar .misav")
+                r={"adopcion":"configurada","auditoria":False}
+            else:r=init(a.proyecto)
         elif a.cmd=="crear":r=create(a.proyecto,a.cambio,a.titulo,a.riesgo,a.responsable,a.modo,perfiles.context(a.perfil))
         elif a.cmd=="registrar":r=register(a.proyecto,a.cambio,a.etapa,a.tipo,a.estado,a.revision,a.entorno,a.origen,a.ejecutor,a.esperado,a.observado,a.archivo,a.confirmar_sanitizado,a.requisito,a.comando,a.duracion_ms,a.codigo_salida)
         elif a.cmd=="informe":r=report(a.proyecto,a.cambio,a.documento,a.formato,a.tipo)

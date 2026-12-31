@@ -64,6 +64,8 @@ def inventory(p, plan, head):
             not all(ce.filled(inv.get(k)) for k in ("arquitectura", "funcionalidades", "diagnostico"))):
         raise ValueError("Solo proyecto existente con diagnóstico, arquitectura y funcionalidades")
     cases = applicable(plan)
+    if any("adaptador" in t for t in cases):
+        raise ValueError("Adaptadores v1 requieren flujo tradicional")
     if "configuraciones" in plan or "workflows" in plan:
         raise ValueError("Los flujos CI requieren revisión independiente. Use piloto-diagnostico --workflow")
     sources = {n for t in cases for n in t["fuentes"]}
